@@ -1,0 +1,289 @@
+// Le moteur de séance : une suite d'étapes (découvrir, tracer, écouter, construire…), puis le bilan.
+const A = {}; // actions des boutons : data-a="nom" data-x="argument"
+let ses = null, keyHook = null; // séance en cours, et raccourci clavier de l'écran affiché
+const fine = () => matchMedia('(pointer:fine)').matches;
+const lineName = { h: 'Hiragana', k: 'Katakana', v: 'Voyage' };
+
+// Pendant une séance, le reste de la page est hors d'atteinte du clavier et des lecteurs d'écran
+const freeze = on => $$('.top, #nav, #view').forEach(x => { x.inert = on; });
+function openStage(html, cls = '') { keyHook = null; const s = $('#stage'); s.className = cls; s.innerHTML = html; s.hidden = false; document.body.classList.add('locked'); freeze(true); s.tabIndex = -1; s.focus({ preventScroll: true }); }
+let stageStop = null; // ce que le jeu en cours doit arrêter en partant
+function closeStage() { stageStop?.(); stageStop = null; ses = null; synth?.cancel(); $('#stage').hidden = true; $('#stage').innerHTML = ''; document.body.classList.remove('locked'); freeze(false); render(); }
+// Quitter en pleine leçon demande une confirmation : un second appui
+A.quit = () => {
+  if (ses && ses.i > 1 && !ses.leaving) { const me = ses; me.leaving = true; toast('Encore une fois pour quitter. Vos réponses sont gardées, pas le tampon.'); setTimeout(() => { me.leaving = false; }, 3500); return; }
+  closeStage();
+};
+
+/* ---------- Déroulé ---------- */
+function startSession(o) {
+  ses = { i: 0, ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), missed: new Set(), ...o };
+  ses.total = ses.steps.length;
+  sfx.go();
+  openStage(`<header class="st-top"><button class="round" data-a="quit" aria-label="Quitter la séance">${icon('close')}</button><div class="rail" role="progressbar" aria-label="Progression"><i></i>${railTrain}</div><span class="combo" aria-live="polite"></span></header><div class="st-main" id="q"></div><footer class="st-foot" id="foot" aria-live="polite"></footer>`, 'session l-' + (o.line || 'h'));
+  mountStep();
+}
+function mountStep() {
+  if (!ses) return;
+  if (ses.i >= ses.steps.length) return finish();
+  const pct = ses.i / ses.steps.length * 100;
+  $('#stage .rail').style.setProperty('--p', pct + '%'); $('#stage .rail').setAttribute('aria-valuenow', Math.round(pct));
+  const q = $('#q'), step = ses.steps[ses.i];
+  ses.locked = false; ses.enter = null; keyHook = null; $('#foot').innerHTML = ''; $('#foot').className = 'st-foot';
+  q.className = 'st-main in t-' + step.t; q.scrollTop = 0; q.innerHTML = '';
+  T[step.t](q, step);
+}
+function next() { if (!ses) return; ses.i++; mountStep(); }
+A.next = next;
+const contBtn = (txt = 'Continuer') => { $('#foot').innerHTML = `<button class="btn big" data-a="next">${txt}</button>`; ses.enter = next; };
+
+// Résultat d'une étape. msg : la bonne réponse ; memo : l'aide affichée après une erreur
+function result(ok, { msg = '', memo = '', k, ph, voice, slow } = {}) {
+  if (!ses || ses.locked) return; ses.locked = true; keyHook = null;
+  const step = ses.steps[ses.i];
+  if (!step.redo) {
+    for (const x of [].concat(k || [])) if (KANA[x]) record(S.kana, x, ok);
+    if (ph) record(S.ph, ph, ok);
+    ok ? ses.ok++ : ses.ko++;
+  }
+  if (ok) { ses.combo++; ses.best = Math.max(ses.best, ses.combo); sfx.ok(); buzz(12); } else { ses.combo = 0; sfx.ko(); buzz([30, 40, 30]); [].concat(k || []).forEach(x => ses.missed.add(x)); if (!ses.test && (step.redo || 0) < 2) ses.steps.push({ ...step, redo: (step.redo || 0) + 1 }); }
+  $('#stage .combo').textContent = ses.combo >= 3 ? `${ses.combo} d’affilée` : '';
+  save(); if (voice) say(voice);
+  const f = $('#foot'); f.className = 'st-foot ' + (ok ? 'good' : 'bad');
+  if (!ok && memo && k && !Array.isArray(k)) msg = ''; // l'aide contient déjà la bonne réponse
+  const word = ok ? pick(['Exact', 'Bien vu', 'Parfait', 'C’est ça', 'Impeccable']) : 'Pas tout à fait';
+  f.innerHTML = `<div class="fb"><b>${icon(ok ? 'check' : 'close')}${word}</b>${msg ? `<span>${msg}</span>` : ''}${!ok && memo && !ses.test ? `<p>${memo}</p>` : ''}</div><button class="btn" data-a="next">Continuer</button>`;
+  ses.enter = next;
+  if (ok && S.cfg.auto) { // on laisse le temps de lire, et la voix finir sa phrase
+    const at = ses.i, me = ses, t0 = Date.now(), tick = () => { if (ses !== me || ses.i !== at) return; if (hasVoice() && synth.speaking && Date.now() - t0 < 6000) setTimeout(tick, 150); else next(); };
+    setTimeout(tick, slow || ph ? 2200 : 1100);
+  } else if (fine()) $('#foot .btn').focus({ preventScroll: true });
+}
+const memoOf = k => MEMO[k] ? `<b><span class="kn">${k}</span> = ${label(k)}</b> ${phK(k)}. ${bold(MEMO[k])}` : `<span class="kn">${k}</span> se lit « ${label(k)} » ${phK(k)}.`;
+
+/* ---------- Choix multiples ---------- */
+function choice(root, { ask, prompt, opts, cols = 2, cls = '', done }) {
+  root.innerHTML = `<p class="ask">${ask}</p><div class="prompt ${cls}">${prompt}</div><div class="opts c${cols}">${opts.map((o, i) => `<button class="opt ${o.c || ''}" data-i="${i}">${fine() ? `<kbd>${i + 1}</kbd>` : ''}<span>${o.h}</span></button>`).join('')}</div>`;
+  const pickOne = i => {
+    if (ses?.locked || !opts[i]) return;
+    const b = $$('.opt', root); b.forEach((x, j) => { x.disabled = true; if (opts[j].ok) x.classList.add('right'); }); if (!opts[i].ok) b[i].classList.add('wrong');
+    done(!!opts[i].ok, opts[i]);
+  };
+  $('.opts', root).addEventListener('click', e => { const b = e.target.closest('.opt'); if (b) pickOne(+b.dataset.i); });
+  keyHook = e => { const n = +e.key; if (n >= 1 && n <= opts.length) { keyHook = null; pickOne(n - 1); } };
+}
+// Mauvaises réponses plausibles : les sosies d'abord, puis les kana déjà vus
+function foils(k, n) {
+  const me = KANA[k], pool = Object.values(KANA).filter(x => x.s === me.s && x.r !== me.r && x.k.length === k.length), ok = new Set(pool.map(x => x.k));
+  const list = [...sample(twinsOf(k), 2), ...shuffle(pool.filter(x => S.kana[x.k] || x.st === me.st).map(x => x.k)), ...shuffle(pool.filter(x => x.row.length === 1 && 'akstnhmyrw'.includes(x.row) === 'akstnhmyrw'.includes(me.row)).map(x => x.k)), ...shuffle(pool).map(x => x.k)].filter(x => ok.has(x));
+  const out = [], seen = new Set();
+  for (const x of list) { if (!seen.has(KANA[x].r)) { seen.add(KANA[x].r); out.push(x); } if (out.length === n) break; }
+  return out;
+}
+
+/* ---------- Les étapes ---------- */
+const T = {
+  rule(q, { r, line }) {
+    q.innerHTML = `<div class="rule"><p class="ask">À savoir</p><h2>${esc(r[0])}</h2><div class="rule-ex kn">${esc(r[1])}</div>${exPh(r[1])}<p class="lead">${tx(r[2])}</p></div>`; contBtn('Compris');
+  },
+  meet(q, { k }) {
+    if (!S.kana[k]) { S.kana[k] = { l: 0, d: today(), ok: 0, ko: 0, up: 0 }; save(); }
+    q.innerHTML = `<p class="ask">Nouveau kana</p><div class="meet"><div class="meet-g">${glyphSVG(k, { anim: true })}<button class="link" data-a="replay" data-x="${k}">${icon('redo')}Revoir le tracé</button></div><div class="meet-t"><div class="rom">${label(k)} ${phK(k)} ${sayBtn(k, 'lg')}</div>${sonOf(k)}<p class="memo">${bold(MEMO[k] || '')}</p></div></div>`;
+    say(k); contBtn();
+  },
+  grid(q, { ks }) {
+    ks.forEach(k => { if (!S.kana[k]) S.kana[k] = { l: 0, d: today(), ok: 0, ko: 0, up: 0 }; }); save();
+    q.innerHTML = `<p class="ask">${hasVoice() ? 'Touchez chaque kana pour l’entendre' : 'Parcourez la série une fois'}</p><div class="kgrid">${ks.map(k => `<button class="ktile" data-a="say" data-x="${k}"><span class="kn">${k}</span><small>${KANA[k].r}</small>${phK(k)}</button>`).join('')}</div>`; contBtn('C’est parti');
+  },
+  read(q, { k }) {
+    choice(q, { ask: 'Quel est ce son ?', prompt: `<span class="kn huge">${k}</span>`, cols: 2, opts: shuffle([k, ...foils(k, 3)]).map(x => ({ h: KANA[x].r, ok: x === k, x })),
+      done: (ok, o) => result(ok, { k, voice: k, msg: `<span class="kn">${k}</span> = ${label(k)} ${phK(k)}`, memo: memoOf(k) + twinTip(k, o.x) }) });
+  },
+  find(q, { k }) {
+    choice(q, { ask: `Trouvez le ${lineName[KANA[k].s].toLowerCase()}`, prompt: `<span class="rom huge">${label(k)}</span>${phK(k)}${sayBtn(k)}`, cols: 3, opts: shuffle([k, ...foils(k, 5)]).map(x => ({ h: x, c: 'kn', ok: x === k, x })),
+      done: (ok, o) => result(ok, { k, voice: k, msg: `${label(k)} = <span class="kn">${k}</span> ${phK(k)}`, memo: memoOf(k) + twinTip(k, o.x) }) });
+  },
+  listen(q, s) {
+    if (!hasVoice()) return T.find(q, s); const { k } = s;
+    choice(q, { ask: 'Qu’entendez-vous ?', prompt: `<button class="ear" data-a="say" data-x="${k}" aria-label="Réécouter">${icon('sound')}</button>`, cols: 3, opts: shuffle([k, ...foils(k, 5)]).map(x => ({ h: x, c: 'kn', ok: x === k, x })),
+      done: (ok, o) => result(ok, { k, msg: `<span class="kn">${k}</span> = ${label(k)} ${phK(k)}`, memo: memoOf(k) + twinTip(k, o.x) }) });
+    setTimeout(() => say(k), 250);
+  },
+  type(q, { k }) {
+    typed(q, { ask: 'Écrivez ce son au clavier', prompt: `<span class="kn huge">${k}</span>`, good: v => romajiOk(v, KANA[k].r), max: KANA[k].r.length + 1,
+      done: ok => result(ok, { k, voice: k, msg: `<span class="kn">${k}</span> = ${label(k)} ${phK(k)}`, memo: memoOf(k) }) });
+  },
+  trace(q, { k, free }) {
+    q.innerHTML = `<p class="ask">${free ? 'De mémoire : écrivez' : 'Suivez le modèle'} « ${label(k)} » ${phK(k)} ${sayBtn(k)}</p><div class="padbox"></div><button class="link" id="help">${icon('bulb')}${free ? 'Un coup de pouce' : 'Montrer le trait'}</button>`;
+    const pad = tracePad($('.padbox', q), k, { guide: !free, onDone: ({ miss, strokes }) => { say(k); $('#help', q).style.visibility = 'hidden'; const ok = !free || miss <= strokes; result(ok, { k, slow: true, msg: miss === 0 ? `Tracé sans faute : <span class="kn">${k}</span> ${phK(k)}` : `<span class="kn">${k}</span> = ${label(k)} ${phK(k)}`, memo: memoOf(k) }); } });
+    $('#help', q).onclick = () => pad.hint();
+  },
+  pairs(q, { ks, ph: phs }) {
+    const L = phs ? phs.map(p => ({ id: p.id, a: p.c || p.k, b: p.fr, v: p.v, r: p.c ? '' : p.r })) : ks.map(k => ({ id: k, a: k, b: label(k), v: k }));
+    q.innerHTML = `<p class="ask">Reliez les paires</p><div class="pairs ${phs ? 'wide' : ''}"><div>${shuffle(L).map(x => `<button class="opt kn" data-s="a" data-k="${x.id}">${x.a}${phs && x.r && S.cfg.romaji === 'on' ? ph(x.r) : ''}</button>`).join('')}</div><div>${shuffle(L).map(x => `<button class="opt" data-s="b" data-k="${x.id}">${esc(x.b)}</button>`).join('')}</div></div>`;
+    let sel = null, left = L.length; const bad = new Set();
+    $('.pairs', q).addEventListener('click', e => {
+      const b = e.target.closest('.opt'); if (!b || b.disabled) return; if (b.dataset.s === 'a') say(L.find(x => x.id === b.dataset.k).v);
+      if (!sel || sel.dataset.s === b.dataset.s) { sel?.classList.remove('sel'); sel = b; b.classList.add('sel'); sfx.tap(); return; }
+      const a = sel; sel = null; a.classList.remove('sel');
+      if (a.dataset.k === b.dataset.k) { [a, b].forEach(x => { x.disabled = true; x.classList.add('right'); }); sfx.ok(); if (!--left) result(bad.size <= 1, { slow: !!phs, k: phs ? undefined : bad.size <= 1 ? ks.filter(k => !bad.has(k)) : [...bad], msg: bad.size ? `${plural(bad.size, 'hésitation')}` : 'Sans une erreur' }); }
+      else { bad.add(a.dataset.k).add(b.dataset.k); [a, b].forEach(x => { x.classList.add('wrong'); setTimeout(() => x.classList.remove('wrong'), 450); }); sfx.ko(); }
+    });
+  },
+  twin(q, { k, o }) {
+    const t = TWINS.find(x => x[0].includes(k) && x[0].includes(o));
+    choice(q, { ask: 'Attention, sosies !', prompt: `<span class="rom huge">${label(k)}</span>${phK(k)}`, cols: 2, opts: shuffle([k, o]).map(x => ({ h: x, c: 'kn vast', ok: x === k })), done: ok => result(ok, { k, voice: k, slow: true, msg: `${label(k)} = <span class="kn">${k}</span> ${phK(k)}`, memo: esc(t[1]) }) });
+  },
+  build(q, { w }) {
+    const u = splitKana(w.k), extra = sample(Object.values(KANA).filter(x => x.s === w.s && !u.includes(x.k) && S.kana[x.k] && x.k.length === 1).map(x => x.k), u.length < 4 ? 3 : 2);
+    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(w.fr)}</b><span class="sub">${w.r} ${ph(w.r)} ${sayBtn(w.v)}</span>`, parts: u, extra, done: ok => result(ok, { k: u.filter(x => KANA[x]), voice: w.v, slow: true, msg: `<span class="kn">${w.k}</span> ${w.r} ${ph(w.r)}${w.hint ? ` · ${esc(w.hint)}` : ''}` }) });
+  },
+  wread(q, { w }) {
+    const u = splitKana(w.k), alts = new Set([w.r]); let guard = 0; // variantes : on change un seul kana
+    while (alts.size < 4 && guard++ < 80) { const i = Math.random() * u.length | 0; if (!KANA[u[i]]) continue; const f = foils(u[i], 4), v = [...u]; if (!f.length) continue; v[i] = pick(f); const r = romajiWord(v.join('')); if (plain(r) !== plain(w.r)) alts.add(r); }
+    choice(q, { ask: 'Comment se lit ce mot ?', prompt: `<span class="kn word">${w.k}</span>`, cols: 1, opts: shuffle([...alts]).map(r => ({ h: r, ok: r === w.r })), done: ok => result(ok, { k: u.filter(x => KANA[x]), voice: w.v, slow: true, msg: `<b>${w.r}</b> ${ph(w.r)} ${esc(w.fr)}${w.hint ? ` (${esc(w.hint)})` : ''}` }) });
+  },
+  wtype(q, { w }) {
+    typed(q, { ask: 'Lisez le mot, écrivez-le en lettres latines', prompt: `<span class="kn word">${w.k}</span>`, good: v => plain(v) === plain(w.r), max: 30, done: ok => result(ok, { k: splitKana(w.k).filter(x => KANA[x]), voice: w.v, slow: true, msg: `<b>${w.r}</b> ${ph(w.r)} ${esc(w.fr)}` }) });
+  },
+  pcard(q, { p }) {
+    if (!S.ph[p.id]) { S.ph[p.id] = { l: 0, d: today(), ok: 0, ko: 0, up: 0 }; save(); }
+    q.innerHTML = `<p class="ask">${p.id[0] === 'M' ? 'Nouveau mot' : 'Nouvelle expression'}</p><div class="pcard"><div class="kn phrase">${phraseHTML(p)}</div><p class="sub">${p.r} ${sayBtn(p.v, 'lg')}</p>${ph(p.r)}<h2>${esc(p.fr)}</h2>${p.jp === p.k.replace(/ /g, '') ? '' : `<p class="wr">Dans la vraie vie, cela s’écrit <span class="kn" lang="ja">${esc(p.jp)}</span></p>`}${slowBtn(p.v)}${p.note ? `<p class="memo">${tx(p.note)}</p>` : ''}</div>`; say(p.v); contBtn();
+  },
+  pmean(q, { p }) {
+    choice(q, { ask: 'Que veut dire…', prompt: `<span class="kn phrase">${phraseHTML(p)}</span><span class="sub">${S.cfg.romaji === 'on' ? ph(p.r) : ''} ${sayBtn(p.v)}</span>`, cols: 1, opts: shuffle([p, ...pFoils(p)]).map(x => ({ h: esc(x.fr), ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, msg: `${esc(p.fr)} ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
+  },
+  pjp(q, { p }) {
+    choice(q, { ask: 'Comment dit-on…', prompt: `<b class="mean">${esc(p.fr)}</b>`, cols: 1, opts: shuffle([p, ...pFoils(p)]).map(x => ({ h: `<span class="kn">${phraseHTML(x)}</span>${S.cfg.romaji === 'on' ? ph(x.r) : ''}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: `${p.r}${p.note ? '. ' + tx(p.note) : ''}` }) });
+  },
+  plisten(q, s) {
+    if (!hasVoice()) return T.pmean(q, s); const { p } = s;
+    choice(q, { ask: 'Qu’avez-vous entendu ?', prompt: `<button class="ear" data-a="say" data-x="${esc(p.v)}" aria-label="Réécouter">${icon('sound')}</button>${slowBtn(p.v)}`, cols: 1, opts: shuffle([p, ...pFoils(p)]).map(x => ({ h: esc(x.fr), ok: x === p })), done: ok => result(ok, { ph: p.id, msg: `${esc(p.fr)} ${ph(p.r)}` }) });
+    setTimeout(() => say(p.v), 250);
+  },
+  order(q, { p }) {
+    tiles(q, { same: sameOrder, ask: 'Remettez la phrase dans l’ordre', prompt: `<b class="mean">${esc(p.fr)}</b>`, parts: p.tk, extra: [], wide: true, romaji: S.cfg.romaji === 'on', done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}` }) });
+  },
+};
+const twinTip = (k, o) => { const t = o && o !== k && TWINS.find(x => x[0].includes(k) && x[0].includes(o)); return t ? `<br>${esc(t[1])}` : ''; };
+const pFoils = p => { const ok = x => x !== p && x.fr !== p.fr && x.k !== p.k, u = unitById(p.id.split('.')[0]).items.filter(ok), fr = new Set(), seen = new Set(); return [...sample(u, 5), ...sample(PHRASES.filter(ok), 3)].filter(x => !fr.has(x.fr) && !seen.has(x.k) && fr.add(x.fr) && seen.add(x.k)).slice(0, 3); };
+// En japonais, les blocs « nom + particule » peuvent changer de place tant que le verbe ferme la phrase
+const blocks = tk => { const out = [[]]; tk.forEach(t => { out.at(-1).push(t); if (/^(は|を|に|で|が|へ|も|から|まで|きのう|あした|きょう|まいにち|いま|もう)$/.test(t)) out.push([]); }); return out.map(b => b.join(' ')).filter(Boolean); };
+const sameOrder = (got, want) => { const a = blocks(got), b = blocks(want); return a.at(-1) === b.at(-1) && a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|'); };
+// Les phrases longues se coupent entre les mots, jamais au milieu
+const phraseHTML = p => p.tk.map(t => `<span>${t}</span>`).join(' ');
+
+function typed(q, { ask, prompt, good, max, done }) {
+  q.innerHTML = `<p class="ask">${ask}</p><div class="prompt">${prompt}</div><form class="typed"><input id="ans" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="en" aria-label="Votre réponse" placeholder="en lettres latines"><button class="btn">Valider</button></form>`;
+  const i = $('#ans', q), end = ok => { i.disabled = true; i.classList.add(ok ? 'right' : 'wrong'); done(ok); };
+  i.focus({ preventScroll: true });
+  i.addEventListener('input', () => { if (i.disabled || ses?.locked) return; if (good(i.value)) end(true); else if (i.value.trim().length > max) end(false); });
+  $('form', q).addEventListener('submit', e => { e.preventDefault(); if (i.value.trim() && !i.disabled) end(good(i.value)); });
+}
+function tiles(q, { ask, prompt, parts, extra, wide, romaji, same, done }) {
+  const all = shuffle([...parts, ...extra]).map((t, i) => ({ t, i })), got = []; let over = false;
+  q.innerHTML = `<p class="ask">${ask}</p><div class="prompt">${prompt}</div><div class="slots ${wide ? 'wide' : ''}"></div><div class="tiles ${wide ? 'wide' : ''}"></div>`;
+  const tok = t => `${t}${romaji ? phJa(t) : ''}`;
+  const draw = () => {
+    $('.slots', q).innerHTML = parts.map((_, i) => got[i] ? `<button class="tile kn" data-r="${i}">${tok(got[i].t)}</button>` : '<span class="slot"></span>').join('');
+    $('.tiles', q).innerHTML = all.map(x => `<button class="tile kn" data-i="${x.i}" ${got.includes(x) ? 'disabled' : ''}>${tok(x.t)}</button>`).join('');
+  };
+  q.onclick = e => {
+    const b = e.target.closest('.tile'); if (!b || over) return; sfx.tap();
+    if (b.dataset.r) got.splice(+b.dataset.r, 1); else if (got.length < parts.length) got.push(all[+b.dataset.i]);
+    draw();
+    if (got.length === parts.length) { over = true; const ok = got.every((g, i) => g.t === parts[i]) || !!same?.(got.map(g => g.t), parts); $('.slots', q).classList.add(ok ? 'right' : 'wrong'); done(ok); }
+  };
+  draw();
+}
+A.say = x => say(x);
+A.slow = x => say(x, 0.55);
+A.replay = (x, b) => { $('.glyph', b.closest('.meet, .kd')).outerHTML = glyphSVG(x, { anim: true }); say(x); };
+
+/* ---------- Bilan ---------- */
+function finish() {
+  const s = ses, n = s.ok + s.ko, acc = n ? s.ok / n : 1, mins = Math.max(1, Math.round((Date.now() - s.t0) / 60000));
+  const r = s.onEnd?.({ acc, n, s }) || {}; const xp = s.ok * 2 + (r.bonus ?? 10); gainXp(xp); save();
+  sfx.jingle(); ses = null;
+  openStage(`<div class="end l-${s.line || 'h'}">${r.stamp ? `<div class="stamp-in">${stampSVG(r.stamp)}</div>` : pon(acc >= 0.7 ? 'joy' : 'ok')}<h1>${r.title || 'Terminus, bravo !'}</h1>${r.text ? `<p class="lead">${r.text}</p>` : ''}
+  <div class="nums"><div><b>${Math.round(acc * 100)} %</b>justes du premier coup</div><div><b>+${xp}</b>points</div><div><b>${mins} min</b>de trajet</div></div>
+  ${s.missed.size ? `<div class="missed"><p>À revoir, ils reviendront dans vos révisions :</p>${[...s.missed].filter(k => KANA[k]).slice(0, 10).map(k => `<button class="chip kn" data-a="kana" data-x="${k}">${k}<small>${KANA[k].r}</small></button>`).join('')}</div>` : ''}
+  <div class="end-btns">${r.next ? `<button class="btn big" data-a="${r.next[0]}" data-x="${r.next[1]}">${r.next[2]}</button>` : ''}<button class="btn ghost" data-a="quit">Revenir</button></div></div>`, 'ending');
+  if (r.stamp) setTimeout(() => { sfx.stamp(); buzz(40); }, 620);
+}
+
+/* ---------- Construire les séances ---------- */
+const ORDER = [...STATIONS.map(s => s.id)];
+const nextStation = line => STATIONS.find(s => s.line === line && !S.done[s.id]);
+const stIdx = st => +st.id.slice(1) - 1;
+
+function stationSteps(st) {
+  const ks = st.kana, idx = stIdx(st), steps = st.rules.map(r => ({ t: 'rule', r })), key = fine() ? 'type' : 'read';
+  const before = STATIONS.filter(s => s.line === st.line && stIdx(s) < idx).flatMap(s => s.kana).filter(k => S.kana[k]);
+  const solo = ks.length && ks.every(k => MEMO[k]);
+  if (solo) {
+    ks.forEach((k, i) => { steps.push({ t: 'meet', k }, { t: 'trace', k }); if (i) steps.push({ t: i % 2 ? 'find' : 'read', k: i % 2 ? ks[i - 1] : pick(ks.slice(0, i)) }); });
+    const q = shuffle(ks), at = i => q[i % q.length];
+    steps.push({ t: 'pairs', ks }, { t: 'listen', k: at(0) }, { t: 'trace', k: at(1), free: 1 }, { t: key, k: at(2) }, { t: 'listen', k: at(3) }, { t: 'trace', k: at(4), free: 1 });
+    const tw = ks.flatMap(k => twinsOf(k).filter(o => ks.includes(o) || S.kana[o]).map(o => [k, o]));
+    sample(tw, 2).forEach(([k, o]) => steps.push({ t: 'twin', k, o }));
+  } else if (ks.length) {
+    steps.push({ t: 'grid', ks });
+    sample(ks, Math.min(9, ks.length)).forEach((k, i) => steps.push({ t: ['find', 'read', 'listen', key][i % 4], k }));
+    steps.push({ t: 'pairs', ks: distinct(ks, 5) });
+  }
+  byWeak(before).slice(0, 3).forEach((k, i) => steps.push({ t: ['read', 'find', 'listen'][i], k }));
+  const mine = WORDS.filter(w => w.s === st.line && w.n === idx), more = WORDS.filter(w => w.s === st.line && w.n < idx);
+  const ws = [...sample(mine, ks.length ? 4 : 7), ...sample(more, 4)].slice(0, ks.length ? 4 : 8);
+  ws.forEach((w, i) => steps.push({ t: ['build', 'wread', 'build', fine() ? 'wtype' : 'wread'][i % 4], w }));
+  return steps;
+}
+// Kana aux sons tous différents (pour relier des paires sans ambiguïté)
+const distinct = (ks, n) => { const seen = new Set(); return shuffle(ks).filter(k => !seen.has(KANA[k].r) && seen.add(KANA[k].r)).slice(0, n); };
+
+function endStation(st, test) {
+  return ({ acc }) => {
+    const first = !S.done[st.id];
+    if (test && acc < 0.85) return { title: 'Pas encore', text: `Il faut 85 % pour valider ${esc(st.city)} d’un coup. La leçon complète prend cinq minutes.`, bonus: 0, next: ['station-go', st.id, 'Faire la leçon'] };
+    const stars = acc >= 0.95 ? 3 : acc >= 0.8 ? 2 : 1, old = S.done[st.id];
+    S.done[st.id] = { stars: Math.max(stars, old?.stars || 0), d: old?.d || today() };
+    if (test) st.kana.forEach(k => { const e = S.kana[k]; if (!e || e.l < 2) S.kana[k] = { ok: 0, ko: 0, ...e, l: 2, d: today() + 2, up: today() }; });
+    if (first) bump('st');
+    const nx = nextStation(st.line);
+    return { stamp: st, title: first ? `${esc(st.city)}, tampon obtenu !` : `${esc(st.city)}, c’est révisé`, text: esc(st.fact), bonus: first ? 30 : 10, next: nx && nx !== st ? ['station-go', nx.id, `Prochain arrêt : ${esc(nx.city)}`] : undefined };
+  };
+}
+function startStation(id) { const st = stationById(id); closeSheet(); startSession({ line: st.line, steps: stationSteps(st), onEnd: endStation(st) }); }
+function testStation(id) {
+  const st = stationById(id); closeSheet();
+  const ks = shuffle(st.kana), steps = ks.length ? Array.from({ length: Math.max(8, Math.min(12, ks.length)) }, (_, i) => ({ t: i % 2 ? 'find' : 'read', k: ks[i % ks.length] })) : sample(WORDS.filter(w => w.s === st.line && w.n === 14), 8).map(w => ({ t: 'wread', w }));
+  startSession({ line: st.line, test: true, steps, onEnd: endStation(st, true) });
+}
+A['station-go'] = startStation; A['station-test'] = testStation;
+
+function kanaStep(k, i) {
+  const l = Math.max(0, lvl(k)), pool = l <= 1 ? ['read', 'find', 'listen'] : l <= 3 ? ['listen', 'type', 'find', 'write'] : ['write', 'type', 'listen'];
+  let t = pool[i % pool.length]; if (t === 'type' && !fine()) t = 'read'; if (t === 'write') return STROKES[k] ? { t: 'trace', k, free: 1 } : { t: 'find', k };
+  return { t, k };
+}
+const byWeakPh = a => shuffle(a).sort((x, y) => S.ph[x.id].l - S.ph[y.id].l);
+const reviewStep = (p, i) => ({ t: p.kj ? ['kmean', 'kword', 'kfind'][i % 3] : p.hole >= 0 ? 'hole' : p.id[0] === 'M' && i % 4 === 3 ? 'spell' : ['pmean', 'plisten', 'pjp'][i % 3], p });
+function startReview() {
+  const due = byWeak(dueKana()).slice(0, 14), ks = due.length >= 5 ? due : byWeak(seenKana()).slice(0, 12), ph = byWeakPh(duePh()).slice(0, 10);
+  if (!ks.length && !ph.length) { toast('Faites d’abord une première gare, les révisions suivront.'); return; }
+  const steps = ks.map(kanaStep), tw = ks.flatMap(k => twinsOf(k).filter(o => S.kana[o]).map(o => ({ t: 'twin', k, o })));
+  steps.push(...sample(tw, 2), ...ph.map(reviewStep));
+  const known = w => splitKana(w.k).every(u => u === 'ー' || S.kana[u]);
+  steps.push(...sample(WORDS.filter(known), 2).map(w => ({ t: 'wread', w })));
+  startSession({ line: KANA[ks[0]]?.s || 'v', steps, onEnd: () => ({ title: 'Révisions terminées', text: 'Ce que vous savez bien reviendra plus tard, ce qui résiste reviendra demain.', bonus: 15 }) });
+}
+A.review = startReview;
+
+function unitSteps(u) {
+  const steps = [{ t: 'rule', r: u.memo }], it = u.items;
+  it.forEach((p, i) => { steps.push({ t: 'pcard', p }); if (i % 2) steps.push({ t: i % 4 === 1 ? 'pmean' : 'pjp', p: it[i - 1] }); });
+  steps.push({ t: 'pairs', ph: sample(it.filter(p => p.k.length < 16), 4) });
+  const long = shuffle(it.filter(p => p.tk.length >= 3)), q = shuffle(it);
+  q.slice(0, 6).forEach((p, i) => { steps.push({ t: ['plisten', 'pjp', 'pmean'][i % 3], p }); if (i % 2 && long.length) steps.push({ t: 'order', p: long.pop() }); });
+  return steps;
+}

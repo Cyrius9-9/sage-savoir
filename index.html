@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>けんじゃのちえ · Sage Savoir</title>
+  <meta name="description" content="Apprendre le japonais depuis le français : hiragana, katakana et phrases de voyage, gare après gare.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1430" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="けんじゃのちえ">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#accueil"><img src="icons/icon.svg" alt="" width="34" height="34"><span class="name"><b lang="ja">けんじゃのちえ</b><small>Sage Savoir</small></span></a>
+    <div id="chips"></div>
+  </header>
+  <nav id="nav" aria-label="Navigation"></nav>
+  <main id="view"></main>
+
+  <div id="stage" hidden></div>
+  <dialog id="sheet"><button class="round" data-a="sheet-close" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="sheet-body"></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Sage Savoir a besoin de JavaScript pour fonctionner.</noscript>
+
+  <script src="js/strokes.js"></script>
+  <script src="js/japan.js"></script>
+  <script src="js/data-kana.js"></script>
+  <script src="js/data-lang.js"></script>
+  <script src="js/data-mots.js"></script>
+  <script src="js/data-parler.js"></script>
+  <script src="js/strokes-kanji.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/session.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/alphabet.js"></script>
+  <script src="js/parler.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
