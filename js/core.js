@@ -34,7 +34,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const KEY = 'sage-savoir.v1';
 const BLANK = {
   xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false,
-  pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', goal: 60, speed: 0.9, voice: '' },
+  pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', goal: 60, speed: 0.9, voice: '', mic: true },
 };
 const merge = s => ({ ...structuredClone(BLANK), ...s, cfg: { ...BLANK.cfg, ...s?.cfg }, pool: { ...BLANK.pool, ...s?.pool } });
 let S = (() => { try { return merge(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('eki.v1') || '{}')); } catch { return merge({}); } })();

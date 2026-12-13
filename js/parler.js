@@ -87,14 +87,15 @@ const PLAN = {
     it.forEach((p, i) => { steps.push({ t: 'pcard', p }); if (i) steps.push({ t: i % 2 ? 'pmean' : 'pjp', p: it[i - 1] }); });
     steps.push({ t: 'pairs', ph: uniqBy(shuffle(it), p => p.k).slice(0, 5) });
     shuffle(it).forEach((p, i) => steps.push({ t: ['plisten', 'spell', 'pjp'][i % 3], p }));
+    sample(it, 2).forEach((p, i) => steps.push({ t: 'speak', p, mode: i ? 'recall' : 'repeat' }));
     sample(it.filter(p => p.ex), 3).forEach(p => steps.push({ t: 'pex', p }));
     sample(u.items.filter(p => S.ph[p.id] && !it.includes(p)), 3).forEach(p => steps.push({ t: 'pmean', p }));
     return { steps, left, n: plural(it.length, 'nouveau mot', 'nouveaux mots') };
   },
-  d: u => ({ steps: [{ t: 'scene', u }, ...u.items.map((p, i) => ({ t: p.who === 'a' ? 'heard' : 'reply', u, p, i })), { t: 'whole', u }] }),
+  d: u => ({ steps: [{ t: 'scene', u }, ...u.items.flatMap((p, i) => p.who === 'a' ? [{ t: 'heard', u, p, i }] : [{ t: 'reply', u, p, i }, { t: 'speak', p, mode: 'repeat' }]), { t: 'whole', u }] }),
   g(u) {
     const it = u.items, long = sample(it.filter(p => p.tk.length >= 4), 3);
-    return { steps: [...u.rules.map(r => ({ t: 'rule', r })), ...it.map(p => ({ t: 'hole', p })), ...long.map(p => ({ t: 'order', p })), ...sample(it, 2).map(p => ({ t: 'plisten', p })), ...sample(it, 2).map(p => ({ t: 'hole', p }))] };
+    return { steps: [...u.rules.map(r => ({ t: 'rule', r })), ...it.map(p => ({ t: 'hole', p })), ...long.map(p => ({ t: 'order', p })), ...sample(it, 2).map(p => ({ t: 'plisten', p })), ...sample(it.filter(p => p.k.length < 30), 1).map(p => ({ t: 'speak', p, mode: 'repeat' })), ...sample(it, 2).map(p => ({ t: 'hole', p }))] };
   },
   j(u) {
     const { it, left, first } = lot(u, 4, 6), steps = first ? [{ t: 'rule', r: [u === KANJI[0] ? 'Les kanji, troisième écriture du Japon' : u.title, u.items.slice(0, 3).map(p => p.c).join(' · '), (u === KANJI[0] ? 'Un kanji porte un sens, pas seulement un son. Il se lit souvent de deux façons : une quand il est seul, une autre dans les mots composés. Pas d’inquiétude, on les apprend avec un mot entier. ' : '') + u.scene] }] : [];

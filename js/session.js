@@ -299,5 +299,6 @@ function unitSteps(u) {
   steps.push({ t: 'pairs', ph: sample(it.filter(p => p.k.length < 16), 4) });
   const long = shuffle(it.filter(p => p.tk.length >= 3)), q = shuffle(it);
   q.slice(0, 6).forEach((p, i) => { steps.push({ t: ['plisten', 'pjp', 'pmean'][i % 3], p }); if (i % 2 && long.length) steps.push({ t: 'order', p: long.pop() }); });
+  q.slice(6, 9).concat(q).slice(0, 3).forEach((p, i) => steps.push({ t: 'speak', p, mode: i < 2 ? 'repeat' : 'recall' }));
   return steps;
 }
