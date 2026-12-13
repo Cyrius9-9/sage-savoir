@@ -176,7 +176,9 @@ A.custom = () => {
 function vMap() {
   const X = s => (s.lon - 128) * 32, Y = s => (46 - s.lat) * 40, pts = STATIONS.filter(s => s.id !== 'K15'), naha = stationById('K15');
   const h = pts.filter(s => s.line === 'h'), k = [h[h.length - 1], ...pts.filter(s => s.line === 'k')], line = (l, c) => `<polyline class="ln ${c}" points="${l.map(s => X(s).toFixed(0) + ',' + Y(s).toFixed(0)).join(' ')}"/>`;
-  const dot = s => `<g class="mp l-${s.line} ${S.done[s.id] ? 'got' : ''}" data-a="station" data-x="${s.id}" tabindex="0" role="button" aria-label="${esc(s.city)}"><circle class="hit" cx="${X(s)}" cy="${Y(s)}" r="15"/><circle cx="${X(s)}" cy="${Y(s)}" r="6"/></g>`;
+  // Zone sensible au doigt : aussi grande que possible sans empiéter sur la gare voisine
+  const hitR = s => Math.max(15, Math.min(24, ...pts.filter(o => o !== s).map(o => Math.hypot(X(o) - X(s), Y(o) - Y(s)) / 2))).toFixed(0);
+  const dot = s => `<g class="mp l-${s.line} ${S.done[s.id] ? 'got' : ''}" data-a="station" data-x="${s.id}" tabindex="0" role="button" aria-label="${esc(s.city)}"><circle class="hit" cx="${X(s)}" cy="${Y(s)}" r="${hitR(s)}"/><circle cx="${X(s)}" cy="${Y(s)}" r="6"/></g>`;
   const LB = { H01: [12, 4], H03: [-12, 14, 'e'], H05: [-13, 6, 'e'], H06: [13, 0], H09: [-12, 4, 'e'], H10: [13, 5], H12: [13, 0], H15: [14, 4], K05: [-4, -13, 'm'], K06: [-12, -6, 'e'], K08: [4, 25, 'm'], K12: [-4, -14, 'm'], K13: [-11, -10, 'e'], K14: [-13, 12, 'e'], K03: [6, 21, 'm'] };
   const lb = pts.filter(s => LB[s.id]).map(s => { const [dx, dy, a] = LB[s.id]; return `<text x="${X(s) + dx}" y="${Y(s) + dy}" class="${a || ''}">${esc(s.city)}</text>`; }).join('');
   return `<div class="mapw"><div class="map"><svg viewBox="-12 0 632 640" aria-label="Carte du Japon et de vos deux lignes"><path class="land" d="${JAPAN.main}"/>${line(h, 'h')}${line(k, 'k')}${pts.map(dot).join('')}${lb}<g transform="translate(470 470)"><rect class="inset" width="140" height="150" rx="12"/><g transform="translate(70 -705)"><path class="land" d="${JAPAN.oki}"/><g class="mp l-k ${S.done.K15 ? 'got' : ''}" data-a="station" data-x="K15" tabindex="0" role="button" aria-label="Naha"><circle class="hit" cx="${X(naha)}" cy="${Y(naha)}" r="15"/><circle cx="${X(naha)}" cy="${Y(naha)}" r="6"/></g><text x="${X(naha) + 12}" y="${Y(naha) + 14}">Naha</text></g></g></svg></div>
@@ -233,5 +235,5 @@ document.addEventListener('keydown', e => {
 });
 $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
 addEventListener('hashchange', () => { if (!$('#stage').hidden) closeStage(); else render(); });
-applyTheme(); render();
+applyTheme(); render(); markJa(document.body);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

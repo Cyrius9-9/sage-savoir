@@ -2,6 +2,24 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Le japonais est signalé comme tel : un lecteur d'écran le lit alors avec une voix japonaise.
+// Texte entièrement japonais : l'élément reçoit lang="ja" ; texte mêlé de français : les passages japonais sont entourés.
+const JA_ANY = /[぀-ヿ一-鿿々]/, JA_RUN = /[　-〿぀-ヿ一-鿿＀-￯々]+(?:[ 　]+[　-〿぀-ヿ一-鿿＀-￯々]+)*/g;
+function markJa(root) {
+  if (!root || (root.nodeType === 1 && root.closest('[lang=ja],script,style'))) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => JA_ANY.test(n.data) && n.parentElement && !n.parentElement.closest('[lang=ja],script,style,textarea') ? 1 : 2 });
+  const todo = []; while (w.nextNode()) todo.push(w.currentNode);
+  for (const n of todo) {
+    const el = n.parentElement; if (!el || el.closest('[lang=ja]')) continue;
+    if (!/[A-Za-zÀ-ÿ]/.test(el.textContent)) { el.setAttribute('lang', 'ja'); continue; }
+    const svg = el.namespaceURI === 'http://www.w3.org/2000/svg';
+    const f = document.createDocumentFragment(); let last = 0;
+    for (const m of n.data.matchAll(JA_RUN)) { if (m.index > last) f.append(n.data.slice(last, m.index)); const s = svg ? document.createElementNS(el.namespaceURI, 'tspan') : document.createElement('span'); s.setAttribute('lang', 'ja'); s.textContent = m[0]; f.append(s); last = m.index + m[0].length; }
+    if (last < n.data.length) f.append(n.data.slice(last));
+    n.replaceWith(f);
+  }
+}
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) markJa(n.nodeType === 1 ? n : n.parentElement); }).observe(document.body, { childList: true, subtree: true });
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = a => a[Math.random() * a.length | 0];
 const sample = (a, n) => shuffle(a).slice(0, n);
