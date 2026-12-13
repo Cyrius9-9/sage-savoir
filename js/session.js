@@ -148,7 +148,7 @@ const T = {
   },
   pcard(q, { p }) {
     if (!S.ph[p.id]) { S.ph[p.id] = { l: 0, d: today(), ok: 0, ko: 0, up: 0 }; save(); }
-    q.innerHTML = `<p class="ask">${p.id[0] === 'M' ? 'Nouveau mot' : 'Nouvelle expression'}</p><div class="pcard"><div class="kn phrase">${phraseHTML(p)}</div><p class="sub">${p.r} ${sayBtn(p.v, 'lg')}</p>${ph(p.r)}<h2>${esc(p.fr)}</h2>${p.jp === p.k.replace(/ /g, '') ? '' : `<p class="wr">Dans la vraie vie, cela s’écrit <span class="kn" lang="ja">${esc(p.jp)}</span></p>`}${slowBtn(p.v)}${p.note ? `<p class="memo">${tx(p.note)}</p>` : ''}</div>`; say(p.v); contBtn();
+    q.innerHTML = `<p class="ask">${p.id[0] === 'M' ? 'Nouveau mot' : 'Nouvelle expression'}</p><div class="pcard"><div class="kn phrase">${phraseHTML(p)}</div><p class="sub">${p.r} ${sayBtn(p.v, 'lg')}</p>${ph(p.r)}<h2>${esc(p.fr)}</h2>${p.jp === p.k.replace(/ /g, '') ? '' : `<p class="wr">Dans la vraie vie, cela s’écrit <span class="kn" lang="ja">${esc(p.jp)}</span></p>`}${slowBtn(p.v)}${p.note ? `<p class="memo">${tx(p.note)}</p>` : ''}${exBox(p)}</div>`; say(p.v); contBtn();
   },
   pmean(q, { p }) {
     choice(q, { ask: 'Que veut dire…', prompt: `<span class="kn phrase">${phraseHTML(p)}</span><span class="sub">${S.cfg.romaji === 'on' ? ph(p.r) : ''} ${sayBtn(p.v)}</span>`, cols: 1, opts: shuffle([p, ...pFoils(p)]).map(x => ({ h: esc(x.fr), ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, msg: `${esc(p.fr)} ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
@@ -172,6 +172,11 @@ const blocks = tk => { const out = [[]]; tk.forEach(t => { out.at(-1).push(t); i
 const sameOrder = (got, want) => { const a = blocks(got), b = blocks(want); return a.at(-1) === b.at(-1) && a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|'); };
 // Les phrases longues se coupent entre les mots, jamais au milieu
 const phraseHTML = p => p.tk.map(t => `<span>${t}</span>`).join(' ');
+// Phrase d'exemple annotée : {kanji|lecture}, mots séparés par des espaces
+const exRuby = a => a.split(' ').map(t => `<span>${t.replace(/\{([^|}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>')}</span>`).join(' ');
+const exKana = a => a.replace(/\{[^|}]+\|([^}]+)\}/g, '$1');
+const exText = a => a.replace(/\{([^|}]+)\|[^}]+\}/g, '$1').replace(/ /g, '');
+const exBox = p => p.ex ? `<div class="exs"><p class="ask">En situation</p><p class="kn ex-j" lang="ja">${exRuby(p.ex[0])}</p>${ph(romajiPhrase(exKana(p.ex[0])))}<p class="ex-f">${esc(p.ex[1])} ${sayBtn(exText(p.ex[0]))}</p></div>` : '';
 
 function typed(q, { ask, prompt, good, max, done }) {
   q.innerHTML = `<p class="ask">${ask}</p><div class="prompt">${prompt}</div><form class="typed"><input id="ans" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="en" aria-label="Votre réponse" placeholder="en lettres latines"><button class="btn">Valider</button></form>`;
@@ -278,6 +283,15 @@ function startReview() {
   startSession({ line: KANA[ks[0]]?.s || 'v', steps, onEnd: () => ({ title: 'Révisions terminées', text: 'Ce que vous savez bien reviendra plus tard, ce qui résiste reviendra demain.', bonus: 15 }) });
 }
 A.review = startReview;
+function startSmart(s = 'h') {
+  const pool = seenKana(s === 'b' ? undefined : s), of = st => pool.filter(k => kState(k) === st), due = k => S.kana[k].d <= today();
+  const ks = uniq([...byWeak(of('weak')), ...byWeak(of('mid').filter(due)), ...of('mid').sort((a, b) => lvl(a) - lvl(b)), ...byWeak(of('got').filter(due))]).slice(0, 12);
+  if (ks.length < 4) { const st = nextStation(s === 'k' ? 'k' : 'h') || nextStation('h') || nextStation('k'); if (st) { toast(pool.length ? 'Rien à retravailler : place aux signes suivants.' : 'On commence par les premiers signes.'); return startStation(st.id); } return toast('Tous ces signes sont acquis : passez aux mots et aux kanji.'); }
+  const steps = ks.map(kanaStep), tw = ks.flatMap(k => twinsOf(k).filter(o => S.kana[o]).map(o => ({ t: 'twin', k, o })));
+  steps.push(...sample(tw, 2));
+  startSession({ line: KANA[ks[0]]?.s || 'h', steps, onEnd: () => ({ title: 'Entraînement terminé', text: 'Les barres ont bougé : regardez le tableau. Un signe vert n’a plus besoin de vous aujourd’hui.', bonus: 10 }) });
+}
+A.smart = startSmart;
 
 function unitSteps(u) {
   const steps = [{ t: 'rule', r: u.memo }], it = u.items;

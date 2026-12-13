@@ -48,6 +48,25 @@ const duePh = () => ALL_ITEMS.filter(p => S.ph[p.id] && S.ph[p.id].d <= today())
 // Les plus fragiles d'abord : beaucoup d'erreurs, niveau bas
 const weakness = k => { const e = S.kana[k]; return e ? (e.ko + 1) / (e.ok + e.ko + 2) + (6 - e.l) * 0.08 + Math.random() * 0.15 : 0.6 + Math.random() * 0.2; };
 const byWeak = a => [...a].map(k => [weakness(k), k]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
+// Où en est l'élève sur un signe. Le niveau monte d'un cran par jour au plus : un signe n'est acquis
+// qu'après plusieurs jours de bonnes réponses, jamais en une seule séance.
+//  new  : jamais vu        weak : raté récemment, à retravailler (il faut insister)
+//  mid  : en cours          got  : acquis, le refaire aujourd'hui ne sert à rien (on tournerait en rond)
+const kState = k => { const e = S.kana[k]; if (!e) return 'new'; if ((e.ko && e.l <= 1) || (e.ok + e.ko >= 4 && e.ok / (e.ok + e.ko) < 0.6)) return 'weak'; return e.l >= 4 ? 'got' : 'mid'; };
+const K_STATE = { new: 'À découvrir', weak: 'À retravailler', mid: 'En cours', got: 'Acquis' };
+const K_ORDER = ['weak', 'new', 'mid', 'got'];
+// La barre : vide si jamais vu, sinon remplie selon le niveau (0 à 6), couleur selon l'état
+const mBar = (...ks) => { const st = ks.map(kState).sort((a, b) => K_ORDER.indexOf(a) - K_ORDER.indexOf(b))[0], l = Math.min(...ks.map(k => Math.max(0, lvl(k)))); return `<i class="mb mb-${st}" style="--m:${st === 'new' ? 0 : Math.max(0.15, l / 6)}" aria-hidden="true"></i><span class="vh">, ${K_STATE[st].toLowerCase()}</span>`; };
+const kCount = ks => { const c = { new: 0, weak: 0, mid: 0, got: 0 }; ks.forEach(k => c[kState(k)]++); return c; };
+const kLegend = c => `<ul class="klegend">${['weak', 'mid', 'got', 'new'].map(s => `<li><i class="mb mb-${s}" style="--m:${{ weak: 0.3, mid: 0.6, got: 1, new: 0 }[s]}" aria-hidden="true"></i>${K_STATE[s]}${c ? ` <b>${c[s]}</b>` : ''}</li>`).join('')}</ul>`;
+// Le conseil qui va avec : insister, continuer, découvrir, ou passer à autre chose
+function kAdvice(ks, wider) {
+  const c = kCount(ks), n = ks.length;
+  if (c.weak) return [c, `<b>Insistez.</b> ${plural(c.weak, 'signe')} à retravailler : l’entraînement ciblé et les jeux les feront revenir en priorité.`];
+  if (c.got >= n * 0.8) return [c, `<b>Vous tournez en rond.</b> ${c.got} signes sur ${n} sont acquis : inutile de les refaire aujourd’hui.${wider ? ` ${wider}` : ' Passez aux mots et aux kanji, ils reviendront tout seuls en révision.'}`];
+  if (c.new >= n / 2) return [c, `<b>À découvrir.</b> ${c.new} signes jamais vus : les gares du parcours les présentent un par un.`];
+  return [c, `<b>Continuez.</b> ${c.mid} signes en cours. Un signe passe au vert après de bonnes réponses sur plusieurs jours : mieux vaut un peu chaque jour qu’une longue séance.`];
+}
 
 /* ---------- Voix japonaise ---------- */
 const synth = window.speechSynthesis;

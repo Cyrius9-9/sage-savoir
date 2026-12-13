@@ -491,9 +491,4 @@ const KANJI = [
 安 | bon marché, paisible | アン | やす(い) | 安全 | あんぜん | la sécurité`],
 ].map(([id, title, kana, motif, scene, t]) => ({ id, line: 'j', title, kana, motif, scene, items: lines(t).map(([c, fr, on, kun, w, wk, wfr], i) => ({ id: `${id}.${i}`, c, fr, on, kun, jp: w, k: wk, wfr, v: wk, r: romajiWord(wk), kj: 1 })) }));
 
-// Toutes les lignes réunies : sert à la recherche par identifiant et aux révisions
-const LINES = { v: UNITS, m: THEMES, d: DIALOGUES, g: GRAMMAR, j: KANJI };
 const PHRASES = UNITS.flatMap(u => u.items);
-const ALL_UNITS = Object.values(LINES).flat();
-const ALL_ITEMS = ALL_UNITS.flatMap(u => u.items);
-const ITEM = new Map(ALL_ITEMS.map(x => [x.id, x]));

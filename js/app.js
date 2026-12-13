@@ -44,10 +44,10 @@ const VIEWS = {
     const row = (b, dest, sub, info, act, x) => `<button class="dep" data-a="${act}" data-x="${x}">${b}<span class="dep-d"><b>${dest}</b><small>${sub}</small></span><span class="dep-i">${info}</span></button>`;
     const rows = [
       due ? row('<span class="badge l-r"><b>R</b></span>', 'Révisions', `${due} à revoir aujourd’hui`, 'à quai', 'review', '') : '',
-      nk ? row(badge(nk.id, 'h'), esc(nk.city), nk.kana.length ? `<span class="kn">${nk.kana.slice(0, 5).join(' ')}</span> ${phRow(nk.kana.slice(0, 5))}` : 'Petit っ et sons longs', '5 min', 'station', nk.id) : '',
-      nkk ? row(badge(nkk.id, 'k'), esc(nkk.city), nkk.kana.length ? `<span class="kn">${nkk.kana.slice(0, 5).join(' ')}</span> ${phRow(nkk.kana.slice(0, 5))}` : 'Les derniers sons', '5 min', 'station', nkk.id) : '',
-      nu ? row(badge(nu.id, 'v'), esc(nu.title), `${nu.items.length} expressions utiles`, '6 min', 'unit', nu.id) : '',
-      nm ? row(badge(nm.id, 'm'), esc(nm.title), seenIn(nm) ? `${seenIn(nm)} mots vus sur ${nm.items.length}` : 'Six mots nouveaux', '4 min', 'unit', nm.id) : '',
+      nk ? row(badge(nk.id, 'h'), esc(nk.city) + ' ' + lvTag(1), nk.kana.length ? `<span class="kn">${nk.kana.slice(0, 5).join(' ')}</span> ${phRow(nk.kana.slice(0, 5))}` : 'Petit っ et sons longs', '5 min', 'station', nk.id) : '',
+      nkk ? row(badge(nkk.id, 'k'), esc(nkk.city) + ' ' + lvTag(1), nkk.kana.length ? `<span class="kn">${nkk.kana.slice(0, 5).join(' ')}</span> ${phRow(nkk.kana.slice(0, 5))}` : 'Les derniers sons', '5 min', 'station', nkk.id) : '',
+      nu ? row(badge(nu.id, 'v'), esc(nu.title) + ' ' + lvTag(nu.lv), `${nu.items.length} expressions utiles`, '6 min', 'unit', nu.id) : '',
+      nm ? row(badge(nm.id, 'm'), esc(nm.title) + ' ' + lvTag(nm.lv), seenIn(nm) ? `${seenIn(nm)} mots vus sur ${nm.items.length}` : 'Six mots nouveaux', '4 min', 'unit', nm.id) : '',
     ].join('');
     const w = WORDS[(today() * 37) % WORDS.length], rec = Object.keys(S.done).slice(-4).reverse().map(id => stationById(id) || unitById(id)).filter(Boolean);
     const wk = Array.from({ length: 7 }, (_, i) => { const d = today() - 6 + i, l = dayLog(d); return `<li class="${l.xp >= goal ? 'full' : l.xp ? 'half' : ''}"><i></i>${'DLMMJVS'[(d + 4) % 7]}</li>`; }).join('');
@@ -69,8 +69,8 @@ const VIEWS = {
   parler(sub = '') {
     if (TALK[sub]) return sign('parler', 'Des mots, des phrases, et de vraies conversations') + `<div class="wrap">${seg(row5, 'parler/' + sub)}${vUnits(sub)}</div>`;
     const dn = UNITS.filter(u => S.done[u.id]).length, nx = UNITS.find(u => !S.done[u.id]);
-    return sign('parler', 'Les phrases qui servent vraiment sur place') + `<div class="wrap">${seg(row5, 'parler')}<div class="path l-v"><div class="path-h"><h2>Ligne Voyage</h2><p>${dn} sur ${UNITS.length}</p></div><ol>${UNITS.map(u => `<li class="${S.done[u.id] ? 'done' : u === nx ? 'next' : ''}"><button data-a="unit" data-x="${u.id}"><span class="node">${S.done[u.id] ? icon('check') : ''}</span>${badge(u.id, 'v')}<span class="st-n"><b>${esc(u.title)}</b><small><span class="kn">${u.kana}</span> ${phJa(u.kana)}</small></span>${S.done[u.id] ? stars(S.done[u.id].stars) : u === nx ? '<span class="pill">Prochain arrêt</span>' : ''}</button></li>`).join('')}</ol></div>
-    <aside class="side"><button class="wide-card w1" data-a="game" data-x="caisse">${motif('des')}<span><b>À la caisse</b>On vous annonce un prix : trouvez le bon montant en yens.${S.best.caisse !== undefined ? `<small>Record : ${S.best.caisse} sur 10</small>` : ''}</span></button>
+    return sign('parler', 'Les phrases qui servent vraiment sur place') + `<div class="wrap">${seg(row5, 'parler')}<div class="path l-v"><div class="path-h"><h2>Ligne Voyage</h2><p>${dn} sur ${UNITS.length}</p></div><ol>${UNITS.map(u => `<li class="${S.done[u.id] ? 'done' : u === nx ? 'next' : ''}"><button data-a="unit" data-x="${u.id}"><span class="node">${S.done[u.id] ? icon('check') : ''}</span>${badge(u.id, 'v')}<span class="st-n"><b>${esc(u.title)} ${lvTag(u.lv)}</b><small><span class="kn">${u.kana}</span> ${phJa(u.kana)}</small></span>${S.done[u.id] ? stars(S.done[u.id].stars) : u === nx ? '<span class="pill">Prochain arrêt</span>' : ''}</button></li>`).join('')}</ol></div>
+    <aside class="side"><button class="wide-card w1" data-a="game" data-x="caisse">${motif('des')}<span><b>À la caisse ${lvTag(1)}</b>On vous annonce un prix : trouvez le bon montant en yens.${S.best.caisse !== undefined ? `<small>Record : ${S.best.caisse} sur 10</small>` : ''}</span></button>
     <a class="wide-card w2" href="#explorer/phrases">${motif('main')}<span><b>Phrases à montrer</b>En grand sur l’écran, quand les mots ne sortent pas.</span></a>
     ${phonHelp}<h2>Six idées pour tout comprendre</h2><div class="memos">${UNITS.filter((_, i) => [1, 3, 5, 6, 7, 9].includes(i)).map(u => `<details><summary>${esc(u.memo[0])}</summary><p class="kn">${esc(u.memo[1])}</p>${phJa(u.memo[1])}<p>${tx(u.memo[2])}</p></details>`).join('')}</div></aside></div>`;
   },
@@ -84,6 +84,7 @@ const VIEWS = {
     const hard = seenKana().filter(k => S.kana[k].ko > 0).sort((a, b) => S.kana[b].ko / (S.kana[b].ok + 1) - S.kana[a].ko / (S.kana[a].ok + 1)).slice(0, 8);
     return sign('carnet', `${got} tampons sur ${all.length}`) + `<div class="wrap"><section class="me">${pon('joy')}<div><label for="nm">Votre prénom</label><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Comment vous appeler ?"><h2>${g.name}</h2><div class="bar"><i style="width:${g.next ? (S.xp - g.from) / (g.next[0] - g.from) * 100 : 100}%"></i></div><p class="sub">${g.next ? `Encore ${g.next[0] - S.xp} points avant « ${g.next[1]} »` : 'Le plus haut grade du réseau'}</p></div>
       <dl><div><dt>Série</dt><dd>${plural(streak(), 'jour')}</dd></div><div><dt>Points</dt><dd>${S.xp}</dd></div><div><dt>Réussite</dt><dd>${n ? Math.round(ok / n * 100) + ' %' : '–'}</dd></div><div><dt>Kana solides</dt><dd>${seenKana().filter(k => lvl(k) >= 3).length}</dd></div><div><dt>Mots et phrases</dt><dd>${ALL_ITEMS.filter(p => S.ph[p.id] && !p.kj).length}</dd></div><div><dt>Kanji</dt><dd>${KANJI.flatMap(u => u.items).filter(p => S.ph[p.id]).length}</dd></div></dl></section>
+    ${lvReport()}
     ${hard.length ? `<section class="hard"><h2>Ceux qui vous résistent</h2><div>${hard.map(k => `<button class="chip kn" data-a="kana" data-x="${k}">${k}<small>${KANA[k].r}</small></button>`).join('')}</div></section>` : ''}
     ${page('Ligne Hiragana, de Wakkanai à Tōkyō', STATIONS.filter(s => s.line === 'h'), 'h')}${page('Ligne Katakana, de Yokohama à Naha', STATIONS.filter(s => s.line === 'k'), 'k')}${page('Ligne Voyage', UNITS, 'v')}${page('Les mots', THEMES, 'm')}${page('Les conversations', DIALOGUES, 'd')}${page('La grammaire', GRAMMAR, 'g')}${page('Les kanji', KANJI, 'j')}</div>`;
   },
@@ -93,17 +94,23 @@ const AFTER = {
   explorer(sub) { if (sub === 'depart') tripEvents(); if (sub === 'phrases') dicoEvents(); },
 };
 
+// Avancement par niveau : toutes les étapes de ce niveau, gares des kana comprises pour le A1
+function lvReport() {
+  const all = [...STATIONS.map(s => ({ id: s.id, lv: 1 })), ...ALL_UNITS];
+  return `<section class="lvls"><h2>Vos niveaux</h2><p class="sub">Du A1 au B2, comme pour les langues européennes. Entre parenthèses, l’équivalent approximatif au test officiel de japonais.</p><ul>${[1, 2, 3, 4].map(l => { const L = all.filter(u => u.lv === l), d = L.filter(u => S.done[u.id]).length; return `<li>${lvTag(l)}<span><b>${NIV[l].t}</b> <small>(JLPT ${NIV[l].j})</small></span><span class="bar"><i style="width:${L.length ? d / L.length * 100 : 0}%"></i></span><small>${d} sur ${L.length}</small></li>`; }).join('')}</ul></section>`;
+}
+
 /* ---------- Kana : parcours, arcade, tableau ---------- */
 function vPath() {
   const col = line => {
     const L = STATIONS.filter(s => s.line === line), nx = nextStation(line), dn = L.filter(s => S.done[s.id]).length;
-    return `<div class="path l-${line}" data-line="${line}"><div class="path-h"><h2>Ligne ${lineName[line]}</h2><p>${dn} sur ${L.length}</p></div><ol>${L.map(s => `<li class="${S.done[s.id] ? 'done' : s === nx ? 'next' : ''}"><button data-a="station" data-x="${s.id}"><span class="node">${S.done[s.id] ? icon('check') : ''}</span>${badge(s.id, line)}<span class="st-n"><b>${esc(s.city)}</b><small>${s.kana.length ? `<span class="kn">${s.kana.slice(0, 6).join(' ')}${s.kana.length > 6 ? ' …' : ''}</span> ${phRow(s.kana.slice(0, 6))}` : `<span class="kn">きって おかあさん</span> ${phJa('きって おかあさん')}`}</small></span>${S.done[s.id] ? stars(S.done[s.id].stars) : s === nx ? '<span class="pill">Prochain arrêt</span>' : ''}</button></li>`).join('')}</ol></div>`;
+    return `<div class="path l-${line}" data-line="${line}"><div class="path-h"><h2>Ligne ${lineName[line]}</h2><p>${dn} sur ${L.length}</p></div><ol>${L.map(s => `<li class="${S.done[s.id] ? 'done' : s === nx ? 'next' : ''}"><button data-a="station" data-x="${s.id}"><span class="node">${S.done[s.id] ? icon('check') : ''}</span>${badge(s.id, line)}<span class="st-n"><b>${esc(s.city)} ${lvTag(1)}</b><small>${s.kana.length ? `<span class="kn">${s.kana.slice(0, 6).join(' ')}${s.kana.length > 6 ? ' …' : ''}</span> ${phRow(s.kana.slice(0, 6))}` : `<span class="kn">きって おかあさん</span> ${phJa('きって おかあさん')}`}</small></span>${S.done[s.id] ? stars(S.done[s.id].stars) : s === nx ? '<span class="pill">Prochain arrêt</span>' : ''}</button></li>`).join('')}</ol></div>`;
   };
   const due = dueKana().length;
   return `<div class="pathbar"><button class="wide-card w1" data-a="review">${motif('horloge')}<span><b>Révisions intelligentes</b>${due ? `${due} kana à revoir aujourd’hui, les plus fragiles d’abord.` : 'Rien d’urgent. Une séance pour entretenir ?'}</span></button><button class="wide-card w2" data-a="custom">${motif('boussole')}<span><b>Séance sur mesure</b>Choisissez vos gares et vos exercices.</span></button></div>
   <p class="hint">Les hiragana notent les mots japonais et la grammaire, les katakana surtout les mots venus d’ailleurs. Les kanji s’y ajoutent plus tard. Commencez par les hiragana, mais rien n’est verrouillé : montez où vous voulez.</p><div class="paths">${col('h')}${col('k')}</div>`;
 }
-const gameTile = g => `<button class="gt gt-${g.id}" data-a="game" data-x="${g.id}"><span class="gt-art">${GART[g.id]()}</span><span class="gt-t"><b>${g.title}</b><span>${g.desc}</span><small>${S.best[g.id] !== undefined ? `Record : ${S.best[g.id]} ${g.unit}` : g.trains}</small></span></button>`;
+const gameTile = g => `<button class="gt gt-${g.id}" data-a="game" data-x="${g.id}"><span class="gt-art">${GART[g.id]()}</span><span class="gt-t"><b>${g.title} ${lvTag(g.lv || 1)}</b><span>${g.desc}</span><small>${S.best[g.id] !== undefined ? `Record : ${S.best[g.id]} ${g.unit}` : g.trains}</small></span></button>`;
 const GART = {
   ...ABC_ART,
   kaiten: () => `<i class="mini-plate">${plateSVG(0)}<b class="kn">か</b></i><i class="mini-plate">${plateSVG(2)}<b class="kn">ね</b></i>`,
@@ -118,17 +125,22 @@ function vGames() {
 // L'alphabet : le signe et, dessous, comment le dire (pour les sons à deux signes, leur composition)
 let chartS = 'h';
 A.chart = x => { chartS = x; render(); };
+// Le point sur les signes d'une écriture, avec le conseil et l'entraînement ciblé
+function kPanel(s) {
+  const ks = Object.values(KANA).filter(x => s === 'b' || x.s === s).map(x => x.k), [c, msg] = kAdvice(ks.filter(k => S.kana[k]).length ? ks.filter(k => S.kana[k]) : ks);
+  return `<section class="kpanel"><div>${kLegend(kCount(ks))}<p>${msg}</p></div><button class="btn" data-a="smart" data-x="${s}">${icon('play')}Entraînement ciblé</button></section>`;
+}
 function vAlphabet() {
   const both = chartS === 'b', col = chartS === 'k' ? 3 : 2;
   const cell = k => {
     const r = KANA[k].r, ka = toKata(k), ex = k.length === 2 ? `<small class="ex kn">${k[0]}+${k[1]}</small>` : '';
-    return `<button class="cell abc${'んン'.includes(k) ? ' solo' : ''} lv${Math.max(-1, both ? Math.min(lvl(k), lvl(ka)) : lvl(k))}" data-a="kana" data-x="${k}"><small class="lat">${'をヲ'.includes(k) ? 'wo' : r}</small><span class="kn">${k}${both && ka !== k ? `<i>${ka}</i>` : ''}</span><b>${phon(r)}</b>${ex}</button>`;
+    return `<button class="cell abc${'んン'.includes(k) ? ' solo' : ''} lv${Math.max(-1, both ? Math.min(lvl(k), lvl(ka)) : lvl(k))}" data-a="kana" data-x="${k}"><small class="lat">${'をヲ'.includes(k) ? 'wo' : r}</small><span class="kn">${k}${both && ka !== k ? `<i>${ka}</i>` : ''}</span><b>${phon(r)}</b>${ex}${both && ka !== k ? mBar(k, ka) : mBar(k)}</button>`;
   };
   const line = r => { return [...fiveOf(r, col), ...(r[0] === 'w' ? [r[col][2]] : [])].map(k => k ? cell(k) : '<span></span>').join(''); };
   const combos = COMBOS.flatMap(([, b]) => [...'ゃゅょ'].map(y => chartS === 'k' ? toKata(b + y) : b + y)), head = (l, c = '') => `<div class="chart chart-h ${c}" aria-hidden="true">${l.map(x => `<span>${x}</span>`).join('')}</div>`, V = VOWELS;
   const demo = chartS === 'k' ? 'カ' : 'か', tab = (v, t) => `<button class="${chartS === v ? 'on' : ''}" aria-pressed="${chartS === v}" data-a="chart" data-x="${v}">${t}</button>`;
   return `<div class="abc-top"><div><h2>L’alphabet japonais</h2><p>Un signe, un son. ${both ? 'À gauche le hiragana, à droite le katakana : deux écritures pour le même son.' : chartS === 'k' ? 'Les katakana notent surtout les mots venus d’ailleurs.' : 'Les hiragana notent les mots japonais et la grammaire.'}</p><div class="tog chart-t">${tab('h', 'Hiragana')}${tab('k', 'Katakana')}${tab('b', 'Les deux')}</div></div>
-  <div class="abc-key">${cell(demo)}<ul><li><b>En coin</b> l’écriture en lettres latines</li><li><b>En dessous</b> comment le dire</li></ul></div></div>
+  <div class="abc-key">${cell(demo)}<ul><li><b>En coin</b> l’écriture en lettres latines</li><li><b>En dessous</b> comment le dire</li><li><b>La barre</b> où vous en êtes</li></ul></div></div>${kPanel(chartS)}
   <a class="wide-card w1 abc-go" href="#kana/exercices"><span><b>S’exercer sur l’alphabet</b>Six jeux rien que pour ce tableau : à trous, dans l’ordre, l’intrus, bingo…</span>${icon('next')}</a>
   <p class="hint">Touchez une case pour l’entendre, voir son tracé et son astuce. Plus elle est colorée, mieux vous la connaissez.</p>
   <div class="charts l-${both ? 'h' : chartS}"><section><h2>Les 46 sons de base</h2>${head(V)}<div class="chart">${ROWS.slice(0, 10).map(line).join('')}</div></section><section><h2>Avec deux traits ou un rond, le son change</h2>${head(V)}<div class="chart">${ROWS.slice(10).map(line).join('')}</div><h2>Deux signes, un seul son</h2>${head(['ya', 'you', 'yo'], 'c3')}<div class="chart c3">${combos.map(cell).join('')}</div>${chartS === 'h' ? '' : `<h2>Les sons venus d’ailleurs, en katakana</h2><div class="chart">${EXTRAS.map(x => cell(x[0])).join('')}</div>`}</section></div>`;
@@ -136,7 +148,7 @@ function vAlphabet() {
 
 A.station = id => {
   const s = stationById(id), d = S.done[id];
-  openSheet(`<div class="sh-st l-${s.line}"><div class="sh-top">${stampSVG(s, !!d)}<div><h2>${esc(s.city)}</h2><p><span class="kn">${s.kanji}</span> ${ph(s.city)}</p>${d ? stars(d.stars) : ''}</div></div><p class="lead">${esc(s.fact)}</p>${s.kana.length ? `<div class="kgrid">${s.kana.map(k => `<button class="ktile lv${Math.max(-1, lvl(k))}" data-a="kana" data-x="${k}"><span class="kn">${k}</span><small>${KANA[k].r}</small>${phK(k)}</button>`).join('')}</div>` : `<div class="rules-l">${s.rules.map(r => `<p><b>${esc(r[0])}.</b> ${tx(r[2])}</p>`).join('')}</div>`}
+  openSheet(`<div class="sh-st l-${s.line}"><div class="sh-top">${stampSVG(s, !!d)}<div><h2>${esc(s.city)} ${lvTag(1)}</h2><p><span class="kn">${s.kanji}</span> ${ph(s.city)}</p>${d ? stars(d.stars) : ''}</div></div><p class="lead">${esc(s.fact)}</p>${s.kana.length ? `<div class="kgrid">${s.kana.map(k => `<button class="ktile lv${Math.max(-1, lvl(k))}" data-a="kana" data-x="${k}"><span class="kn">${k}</span><small>${KANA[k].r}</small>${phK(k)}${mBar(k)}</button>`).join('')}</div>` : `<div class="rules-l">${s.rules.map(r => `<p><b>${esc(r[0])}.</b> ${tx(r[2])}</p>`).join('')}</div>`}
   <div class="sh-btns"><button class="btn big" data-a="station-go" data-x="${id}">${icon('play')}${d ? 'Refaire le trajet' : 'Monter à bord'}</button><button class="btn ghost" data-a="station-test" data-x="${id}">Je connais déjà : contrôle rapide</button></div></div>`);
 };
 A.kana = k => {
@@ -201,7 +213,7 @@ A.settings = () => {
   openSheet(`<div class="set"><h2>Réglages</h2>${sel('theme', 'Apparence', [['auto', 'Comme l’appareil'], ['light', 'Jour'], ['dark', 'Nuit']])}${sel('goal', 'Objectif par jour', [[30, 'Tranquille, 30 points'], [60, 'Régulier, 60 points'], [120, 'Intensif, 120 points'], [200, 'Immersion, 200 points']])}${sel('romaji', 'Prononciation des phrases', [['on', 'Toujours affichée'], ['off', 'Masquée pendant les exercices']])}${sw('sound', 'Sons et voix')}${sw('auto', 'Enchaîner après une bonne réponse', 'Sinon, on attend votre clic.')}
   ${voices.length ? `${sel('voice', 'Voix japonaise', [['', 'Automatique'], ...voices.map(v => [v.name, voiceName(v)])])}${sel('speed', 'Vitesse de la voix', [[0.6, 'Lente'], [0.9, 'Normale'], [1.1, 'Rapide']])}<button class="btn ghost" data-a="say" data-x="こんにちは、ポンです。">${icon('sound')}Essayer la voix</button>` : '<p class="memo">Aucune voix japonaise n’est installée sur cet appareil : les exercices d’écoute deviennent des exercices de lecture. Pour l’activer, ouvrez l’app dans Chrome ou Edge, ou sous Windows : Paramètres, Heure et langue, Voix, Ajouter des voix, Japonais.</p>'}
   <h3>Votre progression</h3><p class="sub">Elle est enregistrée sur cet appareil uniquement. Pensez à faire une copie de temps en temps.</p><div class="sh-row"><button class="btn ghost" data-a="export">Enregistrer une copie</button><label class="btn ghost">Reprendre une copie<input id="imp" type="file" accept=".json,application/json" hidden></label></div><button class="link danger" data-a="reset">Tout effacer et recommencer</button>
-  <p class="sub"><b lang="ja">けんじゃのちえ</b> se lit « Kenja no Chie » ${ph('kenja no chie')} : le savoir du sage. En kanji, les caractères que le japonais a empruntés au chinois, cela s’écrit 賢者の知恵.</p><p class="sub">Vocabulaire contrôlé avec JMdict et kanji avec KANJIDIC2 (EDRDG, CC BY-SA 4.0). Phrases comparées à la base Tatoeba (CC BY 2.0). Tracés : KanjiVG (CC BY-SA 3.0). Carte : Natural Earth. Polices : Zen Maru Gothic, Klee One, DotGothic16 et M PLUS Rounded 1c (OFL).</p></div>`);
+  <p class="sub"><b lang="ja">けんじゃのちえ</b> se lit « Kenja no Chie » ${ph('kenja no chie')} : le savoir du sage. En kanji, les caractères que le japonais a empruntés au chinois, cela s’écrit 賢者の知恵.</p><p class="sub">Mots et kanji classés par niveau d’après les listes de Jonathan Waller (CC BY), reprises par open-anki-jlpt-decks (MIT). Vocabulaire contrôlé avec JMdict et kanji avec KANJIDIC2 (EDRDG, CC BY-SA 4.0). Phrases d’exemple et de grammaire : projet Tatoeba (CC BY 2.0 FR). Tracés des kana et des kanji : KanjiVG (CC BY-SA 3.0). Carte : Natural Earth. Polices : Zen Maru Gothic, Klee One, DotGothic16 et M PLUS Rounded 1c (OFL).</p></div>`);
   $('.set').onchange = e => { const k = e.target.dataset.k; if (k) { const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value; S.cfg[k] = k === 'goal' || k === 'speed' ? +v : v; save(); applyTheme(); render(); if (k === 'voice' || k === 'speed') say('こんにちは'); } else if (e.target.id === 'imp') restore(e.target.files[0]); };
 };
 A.export = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `sage-savoir-${new Date().toLocaleDateString('sv')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Copie enregistrée dans vos téléchargements.'); };

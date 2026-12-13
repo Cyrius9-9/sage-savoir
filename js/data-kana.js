@@ -291,9 +291,15 @@ function splitKana(w) {
 }
 // Romaji d'un mot (Hepburn, voyelles longues surmontées d'un trait)
 const VOW = { a: 'ā', i: 'ī', u: 'ū', e: 'ē', o: 'ō' };
+// Verbes dont le う final se prononce à part : おもう se dit « omou », pas « omō »
+const VERB_OU = new Set(['おもう', 'まよう', 'さそう', 'あらそう', 'そろう', 'ととのう', 'せおう', 'におう', 'おおう']);
 function romajiWord(w) {
+  if (VERB_OU.has(w)) return romajiWord(w.slice(0, -1)) + 'u';
   let r = '', dbl = false;
-  for (const u of splitKana(w)) {
+  const us = splitKana(w);
+  for (const [i, u] of us.entries()) {
+    // ん devant une voyelle ou un y : « man'ichi », « hon'ya »
+    if ((u === 'ん' || u === 'ン') && /^[あいうえおやゆよアイウエオヤユヨ]/.test(us[i + 1] || '')) { r += "n'"; continue; }
     if (u === 'っ' || u === 'ッ') { dbl = true; continue; }
     if (u === 'ー') { const l = r.slice(-1); r = r.slice(0, -1) + (VOW[l] || l); continue; }
     let s = KANA[u] ? KANA[u].r : u;

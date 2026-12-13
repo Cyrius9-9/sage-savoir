@@ -34,13 +34,13 @@ Object.assign(PLAY, {
       g.innerHTML = `<p class="ask">Touchez le signe qui va dans la case jaune <span class="qn">Tableau ${round} sur 4</span></p><div class="hol"><div class="hol-row hol-h"><i></i>${VOWELS.map(v => `<b>${v}</b>`).join('')}</div>${shown.map((r, y) => `<div class="hol-row"><i>${r[0] === 'a' ? '' : r[0]}</i>${cells.slice(y * 5, y * 5 + 5).map((k, x) => !k ? '<span></span>' : holes.includes(k) ? `<button class="hole" data-k="${k}" aria-label="Case vide, colonne ${VOWELS[x]}">?</button>` : `<div class="hcell"><span class="kn">${k}</span><small>${phon(KANA[k].r)}</small></div>`).join('')}</div>`).join('')}</div><div class="tiles">${shuffle([...holes, ...extra]).map(k => `<button class="tile kn" data-k="${k}">${k}</button>`).join('')}</div>`;
       const cell = k => $$('.hole', g).find(b => b.dataset.k === k), tile = k => $$('.tile', g).find(b => b.dataset.k === k);
       const aim = k => { on = k; miss = 0; $$('.hole', g).forEach(b => b.classList.toggle('on', b.dataset.k === k)); $$('.tile', g).forEach(b => b.classList.remove('tipped')); };
-      const todo = cells.filter(k => holes.includes(k)); $('#gs').innerHTML = `<b>${good}</b> / 20`; aim(todo[0]);
+      const todo = cells.filter(k => holes.includes(k)); $('#gs').innerHTML = `<b>${good}</b> / 20`; gProg(good, 20); aim(todo[0]);
       $('.hol', g).onclick = e => { const b = e.target.closest('.hole'); if (b && !b.disabled) { sfx.tap(); aim(b.dataset.k); } };
       $('.tiles', g).onclick = async e => {
         const b = e.target.closest('.tile'); if (!b || !on) return; const k = on;
         if (b.dataset.k !== k) { miss++; missed.add(k); sfx.ko(); buzz(40); const c = cell(k); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); if (miss > 1) tile(k).classList.add('tipped'); return; }
         const c = cell(k), ok = !missed.has(k); c.disabled = true; c.classList.remove('on', 'shake'); c.classList.add(ok ? 'full' : 'late'); c.innerHTML = `<span class="kn">${k}</span><small>${phon(KANA[k].r)}</small>`; c.setAttribute('aria-label', k); b.disabled = true;
-        record(S.kana, k, ok); if (ok) good++; save(); sfx.ok(); say(k); $('#gs').innerHTML = `<b>${good}</b> / 20`;
+        record(S.kana, k, ok); if (ok) good++; save(); sfx.ok(); say(k); $('#gs').innerHTML = `<b>${good}</b> / 20`; gProg(good, 20);
         todo.splice(todo.indexOf(k), 1); if (todo.length) return aim(todo[0]); on = null; await wait(1300); if (c.isConnected) play();
       };
     };
@@ -53,12 +53,12 @@ Object.assign(PLAY, {
     const secs = () => Math.round((spent + (live ? Date.now() - from : 0)) / 1000) + errs * 3, clock = () => { const t = $('#gs'); if (t) t.innerHTML = `<b>${secs()}</b> s`; }, iv = setInterval(clock, 250); stageStop = () => clearInterval(iv);
     const play = () => {
       if (round === 2) { const s = secs(); return endGame('ordre', s, { xp: Math.max(8, 30 - errs * 2), text: errs ? `${plural(errs, 'erreur')}, soit ${errs * 3} secondes de pénalité. Récitez à voix haute en touchant.` : 'Sans une erreur : le train part à l’heure.' }); }
-      const at = starts[round++], col = pick(abcCols()), ks = rows.slice(at, at + 2).flatMap(r => [...r[col]]); let i = 1, miss = 0; live = true; from = Date.now();
+      const at = starts[round++], col = pick(abcCols()), ks = rows.slice(at, at + 2).flatMap(r => [...r[col]]); let i = 1, miss = 0; live = true; from = Date.now(); gProg(round - 1, 2);
       g.innerHTML = `<p class="ask">Dans l’ordre de l’alphabet, après <b class="kn">${ks[0]}</b> <span class="qn">Train ${round} sur 2</span></p><div class="file">${ks.map((k, n) => `<span class="${n ? '' : 'in'}">${n ? '' : `<b class="kn">${k}</b>`}</span>`).join('')}</div><div class="quai">${shuffle(ks.slice(1)).map((k, n) => `<button class="pax kn" data-k="${k}" style="--r:${(n * 47 % 15) - 7}deg;--y:${(n * 29 % 17) - 8}px">${k}</button>`).join('')}</div><p class="tip">Une erreur coûte trois secondes.</p>`;
       $('.quai', g).onclick = async e => {
         const b = e.target.closest('.pax'); if (!b || b.classList.contains('gone') || i >= ks.length) return;
         if (b.dataset.k !== ks[i]) { errs++; miss++; tally(false); sfx.ko(); buzz(40); clock(); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); if (miss > 1) $$('.pax', g).find(x => x.dataset.k === ks[i] && !x.classList.contains('gone')).classList.add('tipped'); return; }
-        tally(true); miss = 0; b.classList.remove('tipped'); b.classList.add('gone'); b.disabled = true; const s = $$('.file span', g)[i]; s.className = 'in'; s.innerHTML = `<b class="kn">${ks[i]}</b>`; tone(520 + i * 45, 0, 0.09); say(ks[i]); i++;
+        tally(true); miss = 0; b.classList.remove('tipped'); b.classList.add('gone'); b.disabled = true; const s = $$('.file span', g)[i]; s.className = 'in'; s.innerHTML = `<b class="kn">${ks[i]}</b>`; tone(520 + i * 45, 0, 0.09); say(ks[i]); i++; gProg(round - 1 + (i - 1) / (ks.length - 1), 2);
         if (i === ks.length) { spent += Date.now() - from; live = false; clock(); save(); sfx.go(); $('.file', g).classList.add('off'); await wait(1200); if (b.isConnected) play(); }
       };
     };
@@ -70,7 +70,7 @@ Object.assign(PLAY, {
     const pool = abcPool().filter(k => !'んン'.includes(k)), X = [10, 30, 50, 70, 90], line = x => `M50 0V34C50 64 ${x} 56 ${x} 100`;
     const g = openGame('tri', `<p class="ask">Sur quelle voie finit ce signe ?</p><div class="rails"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${X.map(x => `<path class="bed" d="${line(x)}"/>`).join('')}${X.map(x => `<path class="rl" d="${line(x)}"/>`).join('')}</svg><div class="wagon"><span class="kn" id="wk"></span></div></div><div class="voies">${VOWELS.map((v, i) => `<button class="voie" data-i="${i}"><b>${v}</b></button>`).join('')}</div><p class="tip" id="tt" aria-live="polite"></p>`);
     const wg = $('.wagon', g), tip = $('#tt', g), base = fine() ? 'Touches 1 à 5, ou un clic sur la voie.' : 'Touchez la voie avant que le wagon n’arrive à l’aiguillage.'; let k, T = 7, n = 0, lives = 3, locked = true, to, anim, over = false;
-    const stats = () => { $('#gs').innerHTML = `<b>${n}</b>${hearts(lives)}`; }, want = () => 'aiueo'.indexOf(KANA[k].r.at(-1));
+    const stats = () => { $('#gs').innerHTML = `<b>${n}</b>${hearts(lives)}`; gProg(n, Math.max(10, S.best.tri || 0)); }, want = () => 'aiueo'.indexOf(KANA[k].r.at(-1));
     const run = () => { anim?.cancel(); k = draw(pool); $('#wk').textContent = k; tip.textContent = base; $$('.voie', g).forEach(b => b.classList.remove('yes', 'no')); locked = false; anim = wg.animate([{ left: '50%', top: '-16%' }, { left: '50%', top: '30%' }], { duration: T * 1000, fill: 'forwards' }); to = setTimeout(() => go(-1), T * 1000); };
     const go = async i => {
       if (locked || over) return; locked = true; clearTimeout(to); const w = want(), ok = i === w, b = $$('.voie', g); record(S.kana, k, ok); save(); say(k);
@@ -103,7 +103,7 @@ Object.assign(PLAY, {
     };
     const ask = () => {
       if (i === 10) return endGame('intrus', good, { xp: good * 1.8, text: good >= 8 ? 'Vous voyez les familles au premier coup d’œil.' : 'Une famille, c’est une rangée du tableau (même début) ou une colonne (même voyelle).' });
-      let q; do q = S.abc.s === 'b' && Math.random() < 0.4 ? mix() : family(); while (q.odd === last); last = q.odd; i++; $('#gs').innerHTML = `<b>${i}</b> / 10`;
+      let q; do q = S.abc.s === 'b' && Math.random() < 0.4 ? mix() : family(); while (q.odd === last); last = q.odd; i++; $('#gs').innerHTML = `<b>${i}</b> / 10`; gProg(i, 10);
       choice(g, { ask: 'Trois signes vont ensemble. Touchez l’intrus.', prompt: pon('ok'), cls: 'who', opts: shuffle([...q.three, q.odd]).map(k => ({ h: k, c: 'kn vast', ok: k === q.odd })), done: ok => {
         tally(ok); save(); say(q.odd); if (ok) { good++; sfx.ok(); } else sfx.ko();
         g.insertAdjacentHTML('beforeend', `<div class="twintip"><p>${q.why}. <span class="kn">${q.odd}</span> se dit ${ph(KANA[q.odd].r)}</p><button class="btn">${i === 10 ? 'Voir le résultat' : 'Suivant'}</button></div>`);
@@ -116,16 +116,16 @@ Object.assign(PLAY, {
   bingo() {
     const pool = distinct(abcPool(), 99), mine = sample(pool, 9), his = sample(pool, 9), got = new Set(), pon9 = new Set(), LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
     const g = openGame('bingo', `<div class="order bg-top"><div class="order-pon">${pon('ok')}</div><div class="bubble"><small>Pon annonce</small><b id="call"></b><span id="cph"></span></div><div class="bg-him"><small>Sa carte</small><div>${his.map(() => '<i></i>').join('')}</div></div></div><div class="bg-card">${mine.map((k, i) => `<button class="bgc kn" data-i="${i}">${k}</button>`).join('')}</div><button class="btn ghost big" id="none">Pas sur ma carte</button><p class="tip" id="bt" aria-live="polite">Trois signes alignés, dans n’importe quel sens.</p>`);
-    let k, pts = 0, last, locked = true, win = 0; const line = s => LINES.find(l => l.every(i => s.has(i))), cell = i => $$('.bgc', g)[i], tip = h => { $('#bt').innerHTML = h; };
+    let k, pts = 0, last, locked = true, win = 0; const near = () => gProg(Math.max(...LINES.map(l => l.filter(x => got.has(x)).length)), 3), line = s => LINES.find(l => l.every(i => s.has(i))), cell = i => $$('.bgc', g)[i], tip = h => { $('#bt').innerHTML = h; };
     const turn = () => {
       const a = mine.filter((x, i) => !got.has(i) && x !== last), b = his.filter((x, i) => !pon9.has(i) && x !== last && !got.has(mine.indexOf(x))); k = last = pick(b.length && (!a.length || Math.random() < 0.4) ? b : a);
-      $('#call').textContent = label(k); $('#cph').innerHTML = phK(k) + sayBtn(k); $('#gs').innerHTML = `<b>${pts}</b>`; $$('.bgc', g).forEach(x => x.classList.remove('no', 'was')); say(k); locked = false;
+      $('#call').textContent = label(k); $('#cph').innerHTML = phK(k) + sayBtn(k); $('#gs').innerHTML = `<b>${pts}</b>`; near(); $$('.bgc', g).forEach(x => x.classList.remove('no', 'was')); say(k); locked = false;
     };
     const answer = async i => {
       if (locked || got.has(i)) return; locked = true; const at = mine.indexOf(k), ok = i === at; record(S.kana, k, ok); save();
       if (ok) { pts += at < 0 ? 5 : 10; if (at >= 0) { got.add(at); cell(at).classList.add('got'); } sfx.stamp(); tip(at < 0 ? 'Bien vu, il n’y est pas.' : 'Coché !'); }
       else { if (i >= 0) cell(i).classList.add('no'); if (at >= 0) cell(at).classList.add('was'); sfx.ko(); tip(at < 0 ? `Il n’était pas sur votre carte : <span class="kn">${k}</span>` : `C’était <span class="kn">${k}</span>. Il peut encore revenir.`); }
-      $('#gs').innerHTML = `<b>${pts}</b>`; const h = his.indexOf(k); await wait(450); if (!g.isConnected) return; if (h >= 0) { pon9.add(h); $$('.bg-him i', g)[h].classList.add('got'); }
+      $('#gs').innerHTML = `<b>${pts}</b>`; near(); const h = his.indexOf(k); await wait(450); if (!g.isConnected) return; if (h >= 0) { pon9.add(h); $$('.bg-him i', g)[h].classList.add('got'); }
       const me = line(got), him = line(pon9); if (!me && !him) { await wait(ok ? 550 : 1500); return g.isConnected && turn(); }
       if (me) { me.forEach(x => cell(x).classList.add('line')); pts += 50; win = 1; sfx.go(); } else him.forEach(x => $$('.bg-him i', g)[x].classList.add('line')); $('#gs').innerHTML = `<b>${pts}</b>`; tip(me ? '<b>Bingo !</b>' : '<b>Pon crie bingo !</b>'); await wait(1600);
       if (g.isConnected) endGame('bingo', pts, { mood: win ? 'sad' : 'joy', title: win ? 'Bingo !' : 'Pon a été plus rapide', xp: pts / 5, text: win ? 'Trois signes alignés avant Pon. Il demande déjà sa revanche.' : 'Les cartes changent à chaque partie : la chance peut tourner.' });
@@ -138,7 +138,7 @@ Object.assign(PLAY, {
     const list = byWeak(distinct(abcPool(), 99)).slice(0, 10), g = openGame('cache', ''); let i = 0, pts = 0, seen = 0, iv; stageStop = () => clearInterval(iv);
     const ask = () => {
       clearInterval(iv); if (i === list.length) return endGame('cache', pts, { xp: pts / 4, text: `${plural(seen, 'signe reconnu', 'signes reconnus')} sur 10. ${pts >= 65 ? 'Un bout de trait vous suffit.' : 'Cherchez le détail qui n’appartient qu’à un seul signe.'}` });
-      const k = list[i++], leaves = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]); let left = 10; $('#gs').innerHTML = `<b>${pts}</b> pts`;
+      const k = list[i++], leaves = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]); let left = 10; $('#gs').innerHTML = `<b>${pts}</b> pts`; gProg(i, list.length);
       choice(g, { ask: `Quel signe se cache ici ? <span class="qn">${i} sur 10</span>`, cls: 'veil', prompt: `<div class="veil-k">${glyphSVG(k)}<div>${leaves.map(() => `<i>${motif('sakura')}</i>`).join('')}</div></div><p class="bet"><b>10</b> points à prendre</p>`, opts: shuffle([k, ...foils(k, 3)]).map(x => ({ h: `${label(x)} ${phK(x)}`, ok: x === k })), done: async ok => {
         clearInterval(iv); $$('.veil i', g).forEach(x => x.classList.add('off')); record(S.kana, k, ok); save(); say(k); if (ok) { pts += left; seen++; sfx.ok(); } else sfx.ko(); $('.bet', g).innerHTML = ok ? `<b>+${left}</b> points` : `<span class="kn">${k}</span> se dit ${ph(KANA[k].r)}`; $('#gs').innerHTML = `<b>${pts}</b> pts`;
         const q = $('.veil', g); await wait(ok ? 1100 : 2300); if (q.isConnected) ask();
@@ -164,5 +164,11 @@ function vExercices() {
   return `<div class="abc-ex"><h2>S’exercer sur l’alphabet</h2><p>Choisissez vos signes, puis un jeu. Commencez par dix, et élargissez quand c’est facile.</p></div>
   <div class="pool"><div class="tog">${o('s', 'h', 'Hiragana')}${o('s', 'k', 'Katakana')}${o('s', 'b', 'Les deux')}</div><div class="tog">${o('q', '10', '10 signes')}${o('q', '25', '25 signes')}${o('q', '46', 'Les 46')}${o('q', '71', 'Les 71')}</div></div>
   <p class="hint">En jeu : de ${range}${+p.q === 71 ? ', avec les traits et le rond' : ''}. <a href="#kana/alphabet">Revoir le tableau</a></p>
+  ${abcPanel()}
   <div class="gts">${GAMES.filter(x => x.abc).map(gameTile).join('')}</div>`;
+}
+function abcPanel() {
+  const ks = abcPool(), sizes = ['10', '25', '46', '71'], nx = sizes[sizes.indexOf(String(S.abc.q)) + 1];
+  const [c, msg] = kAdvice(ks, nx ? `Élargissez la sélection : <button class="link" data-a="abc" data-x="q:${nx}">passer à ${nx === '71' ? 'tous les signes' : nx + ' signes'}</button>.` : '');
+  return `<section class="kpanel abc-sel"><div><div class="kstrip">${ks.map(k => `<span class="kchip kn">${k}${mBar(k)}</span>`).join('')}</div>${kLegend(c)}<p>${msg}</p></div><button class="btn" data-a="smart" data-x="${S.abc.s}">${icon('play')}Entraînement ciblé</button></section>`;
 }

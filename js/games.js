@@ -27,9 +27,11 @@ let lastDraw; const draw = pool => { const c = byWeak(sample(pool.filter(k => k 
 
 function openGame(id, body, title) {
   const g = GAMES.find(x => x.id === id); stageStop?.(); stageStop = null; ses = null;
-  openStage(`<header class="st-top"><button class="round" data-a="quit" aria-label="Quitter le jeu">${icon('close')}</button><h2>${title || g.title}</h2><div class="gstats" id="gs" aria-live="polite"></div></header><div class="g g-${id}" id="g">${body}</div>`, 'game');
+  openStage(`<header class="st-top"><button class="round" data-a="quit" aria-label="Quitter le jeu">${icon('close')}</button><h2>${title || g.title}</h2><div class="gstats" id="gs" aria-live="polite"></div></header><div class="gprog" id="gp" role="progressbar" aria-label="Progression de la partie" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div class="g g-${id}" id="g">${body}</div>`, 'game');
   return $('#g');
 }
+// Barre sous le titre : x étapes faites sur n
+const gProg = (x, n) => { const e = $('#gp'); if (!e || !n) return; const p = Math.max(0, Math.min(100, x / n * 100)); e.hidden = false; e.firstChild.style.width = p + '%'; e.setAttribute('aria-valuenow', Math.round(p)); e.setAttribute('aria-valuetext', `${Math.round(x)} sur ${n}`); };
 const hearts = n => `<span class="hearts" aria-label="${n} vies">${[0, 1, 2].map(i => `<i class="${i < n ? '' : 'off'}"></i>`).join('')}</span>`;
 function endGame(id, score, { text = '', xp = 0, title, mood, extra = '' } = {}) {
   stageStop?.(); stageStop = null;
@@ -115,7 +117,7 @@ const PLAY = {
     const groups = TWINS.filter(t => S.pool.s === 'b' || KANA[t[0][0]].s === S.pool.s), g = openGame('sosies', ''); let i = 0, ok = 0; const t0 = Date.now(); let deck = [];
     const ask = () => {
       if (i === 15) return endGame('sosies', ok, { xp: ok * 1.5, text: `En ${Math.round((Date.now() - t0) / 1000)} secondes. ${ok >= 13 ? 'Plus personne ne vous trompera.' : 'Relisez les différences, puis retentez : ça vient vite.'}` });
-      if (!deck.length) deck = shuffle(groups); const [chars, tip] = deck.pop(), k = byWeak([...chars])[0]; i++; $('#gs').innerHTML = `<b>${i}</b> / 15`;
+      if (!deck.length) deck = shuffle(groups); const [chars, tip] = deck.pop(), k = byWeak([...chars])[0]; i++; $('#gs').innerHTML = `<b>${i}</b> / 15`; gProg(i, 15);
       choice(g, { ask: 'Lequel est…', prompt: `<span class="rom huge">${label(k)}</span>`, cols: Math.min(3, chars.length), opts: shuffle([...chars]).map(x => ({ h: x, c: 'kn vast', ok: x === k })), done: good => {
         record(S.kana, k, good); save(); say(k); if (good) { ok++; sfx.ok(); setTimeout(() => g.isConnected && ask(), 650); } else { sfx.ko(); g.insertAdjacentHTML('beforeend', `<div class="twintip"><p>${esc(tip)}</p><button class="btn">J’ai compris</button></div>`); $('.twintip .btn', g).onclick = ask; }
       } });
@@ -127,7 +129,7 @@ const PLAY = {
     const list = byWeak(gamePool({ single: true })).slice(0, 8), g = openGame('pinceau', ''); let i = 0, clean = 0, total = 0; const marks = [];
     const ask = () => {
       if (i === list.length) { const s = Math.round(clean / total * 100); return endGame('pinceau', s, { xp: s / 4, title: s >= 90 ? 'Magnifique' : s >= 70 ? 'Belle main' : 'Continuez à tracer', text: s >= 90 ? 'Pon encadre votre page dans la salle d’attente.' : 'Le secret : toujours le même ordre, de haut en bas et de gauche à droite.', extra: `<div class="marks">${marks.map(m => `<div><span class="kn">${m[0]}</span><small class="${m[1] ? '' : 'top'}">${m[1] ? plural(m[1], 'essai raté', 'essais ratés') : 'sans faute'}</small></div>`).join('')}</div>` }); }
-      const k = list[i++]; $('#gs').innerHTML = `<b>${i}</b> / ${list.length}`;
+      const k = list[i++]; $('#gs').innerHTML = `<b>${i}</b> / ${list.length}`; gProg(i, list.length);
       g.innerHTML = `<p class="ask">${KANA[k].s === 'h' ? 'En hiragana' : 'En katakana'}</p><div class="prompt"><span class="rom huge">${label(k)}</span>${sayBtn(k)}</div><div class="padbox"></div><button class="link" id="help">${icon('bulb')}Montrer le trait</button>`;
       const pad = tracePad($('.padbox', g), k, { guide: false, onDone: async ({ miss, strokes }) => { total += strokes; clean += Math.max(0, strokes - miss); marks.push([k, miss]); record(S.kana, k, miss <= strokes); save(); sfx.ok(); say(k); await wait(900); if (g.isConnected) ask(); } });
       $('#help', g).onclick = () => pad.hint(); say(k);
@@ -152,11 +154,11 @@ const PLAY = {
   memory() {
     const both = S.pool.s === 'b', pool = gamePool({ script: both ? 'h' : S.pool.s }), ks = distinct(pool.filter(k => !both || k.length < 3), 6);
     const cards = shuffle(ks.flatMap(k => [[k, k, 'kn'], [k, both ? toKata(k) : KANA[k].r, both ? 'kn' : 'rom']])), g = openGame('memory', `<p class="ask">${both ? 'Un hiragana, un katakana, le même son' : 'Un kana, son écriture en lettres latines'}</p><div class="mem">${cards.map((c, i) => `<button class="mcard" data-i="${i}" aria-label="Carte ${i + 1}"><span class="face ${c[2]}">${c[1]}</span><span class="back">${motif('sakura')}</span></button>`).join('')}</div>`);
-    let open = [], moves = 0, found = 0, busy = false; const st = () => { $('#gs').innerHTML = `<b>${moves}</b> coups`; }; st();
+    let open = [], moves = 0, found = 0, busy = false; const st = () => { $('#gs').innerHTML = `<b>${moves}</b> coups`; gProg(found, ks.length); }; st();
     $('.mem', g).addEventListener('click', async e => {
       const b = e.target.closest('.mcard'); if (!b || busy || b.classList.contains('up')) return; b.classList.add('up'); const c = cards[+b.dataset.i]; say(c[0]); sfx.tap(); open.push([b, c]); if (open.length < 2) return;
       moves++; st(); busy = true; const [[b1, c1], [b2, c2]] = open; open = []; const ok = c1[0] === c2[0]; await wait(ok ? 350 : 950); if (!g.isConnected) return;
-      if (ok) { b1.classList.add('won'); b2.classList.add('won'); record(S.kana, c1[0], true); if (both) record(S.kana, toKata(c1[0]), true); sfx.ok(); if (++found === ks.length) { await wait(700); if (g.isConnected) endGame('memory', moves, { xp: Math.max(6, 26 - moves), text: moves <= 9 ? 'Une mémoire d’éléphant.' : 'Six paires retrouvées. Dites les sons à voix haute, ça aide à les fixer.' }); } } else { b1.classList.remove('up'); b2.classList.remove('up'); } busy = false;
+      if (ok) { b1.classList.add('won'); b2.classList.add('won'); record(S.kana, c1[0], true); if (both) record(S.kana, toKata(c1[0]), true); sfx.ok(); gProg(found + 1, ks.length); if (++found === ks.length) { await wait(700); if (g.isConnected) endGame('memory', moves, { xp: Math.max(6, 26 - moves), text: moves <= 9 ? 'Une mémoire d’éléphant.' : 'Six paires retrouvées. Dites les sons à voix haute, ça aide à les fixer.' }); } } else { b1.classList.remove('up'); b2.classList.remove('up'); } busy = false;
     });
   },
 
@@ -165,7 +167,7 @@ const PLAY = {
     const g = openGame('caisse', '', 'À la caisse'); let i = 0, ok = 0;
     const ask = () => {
       if (i === 10) return endGame('caisse', ok, { xp: ok * 2, text: `${ok} prix compris sur 10. ${ok >= 8 ? 'Vous pouvez payer sans regarder l’écran.' : 'Repérez d’abord « sen » (mille) et « hyaku » (cent), le reste suit.'}` });
-      const lv = i < 3 ? [1, 99, 10] : i < 7 ? [2, 98, 50] : [12, 180, 100], n = (lv[0] + (Math.random() * (lv[1] - lv[0]) | 0)) * lv[2]; i++; $('#gs').innerHTML = `<b>${i}</b> / 10`;
+      const lv = i < 3 ? [1, 99, 10] : i < 7 ? [2, 98, 50] : [12, 180, 100], n = (lv[0] + (Math.random() * (lv[1] - lv[0]) | 0)) * lv[2]; i++; $('#gs').innerHTML = `<b>${i}</b> / 10`; gProg(i, 10);
       const near = new Set([n]); while (near.size < 4) { const v = n + pick([1, -1]) * pick([lv[2], lv[2] * 2, 100, 200, 1000]); if (v > 0) near.add(v); }
       const kn = numKana(n) + 'えん', yen = v => v.toLocaleString('fr-FR') + ' ¥';
       choice(g, { ask: 'Combien faut-il payer ?', cls: 'till', prompt: `${hasVoice() ? `<button class="ear" data-a="say" data-x="${n}円" aria-label="Réécouter">${icon('sound')}</button>` : ''}<span class="kn phrase">${kn}</span>`, cols: 2, opts: shuffle([...near]).map(v => ({ h: yen(v), ok: v === n })), done: good => { say(n + '円'); good ? (ok++, sfx.ok()) : sfx.ko(); g.insertAdjacentHTML('beforeend', `<div class="twintip"><p><b>${romajiWord(numKana(n).replace(/ /g, ''))} en</b> ${ph(romajiPhrase(numKana(n)) + ' en')} ${yen(n)}, environ ${(n / S.rate).toFixed(2).replace('.', ',')} €</p><button class="btn">Continuer</button></div>`); const b = $('.twintip .btn', g); b.onclick = ask; if (fine()) b.focus(); } });
@@ -178,7 +180,7 @@ const PLAY = {
     const list = sample(MANNERS, 10), g = openGame('manieres', '', 'Ça se fait ?'); let i = 0, ok = 0;
     const ask = () => {
       if (i === 10) return endGame('manieres', ok, { xp: ok * 1.5, text: ok >= 8 ? 'Vous ferez un invité parfait.' : 'Pas de panique : un « sumimasen » souriant rattrape presque tout.' });
-      const [txt, good, why] = list[i++]; $('#gs').innerHTML = `<b>${i}</b> / 10`;
+      const [txt, good, why] = list[i++]; $('#gs').innerHTML = `<b>${i}</b> / 10`; gProg(i, 10);
       choice(g, { ask: 'Au Japon…', cls: 'situ', prompt: `<h2>${esc(txt)}</h2>`, cols: 2, opts: [{ h: 'Ça se fait', ok: !!good }, { h: 'À éviter', ok: !good }], done: r => { r ? (ok++, sfx.ok()) : sfx.ko(); g.insertAdjacentHTML('beforeend', `<div class="twintip"><p>${tx(why)}</p><button class="btn">Continuer</button></div>`); const b = $('.twintip .btn', g); b.onclick = ask; if (fine()) b.focus(); } });
     }; ask();
   },
