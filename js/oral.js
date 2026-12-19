@@ -45,7 +45,8 @@ A.mic = () => {
     const good = `<span class="kn cut">${phraseHTML(s.p)}</span> ${ph(s.p.r)}`, saidIt = best ? `Entendu : <span class="kn" lang="ja">${esc(best)}</span>` : '';
     if (sc >= OK_AT) return result(true, { ph: s.p.id, voice: s.p.v, msg: `${saidIt}<br>${good}` });
     if (++s.tries < 2) { micSay(`${saidIt ? saidIt + '. ' : ''}Pas tout à fait : écoutez et réessayez.`); say(s.p.v, 0.7); return; }
-    result(false, { ph: s.p.id, voice: s.p.v, slow: true, msg: good, memo: `${saidIt}${saidIt ? '. ' : ''}Écoutez bien le modèle, puis répétez-le plusieurs fois à voix haute.` });
+    ses.given = best ? `<span class="kn" lang="ja">${esc(best)}</span>` : '';
+    result(false, { ph: s.p.id, voice: s.p.v, slow: true, msg: good, memo: 'Écoutez bien le modèle, puis répétez-le plusieurs fois à voix haute.' });
   };
   rec.onerror = e => {
     micStop(); if (ses !== me) return;

@@ -33,10 +33,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- Sauvegarde ---------- */
 const KEY = 'sage-savoir.v1';
 const BLANK = {
-  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false,
+  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0,
   pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', goal: 60, speed: 0.9, voice: '', mic: true },
 };
-const merge = s => ({ ...structuredClone(BLANK), ...s, cfg: { ...BLANK.cfg, ...s?.cfg }, pool: { ...BLANK.pool, ...s?.pool } });
+// Première ouverture du carnet d'erreurs : on y range ce qui est déjà fragile
+function seedErr(s) { const o = {}; for (const [p, st] of [['k:', s?.kana], ['p:', s?.ph]]) for (const [id, e] of Object.entries(st || {})) if (e.ko && e.l <= 1) o[p + id] = { n: e.ko, d: e.d, c: 0, u: 0 }; return o; }
+const merge = s => ({ ...structuredClone(BLANK), ...s, err: s?.err || seedErr(s), cfg: { ...BLANK.cfg, ...s?.cfg }, pool: { ...BLANK.pool, ...s?.pool } });
 let S = (() => { try { return merge(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('eki.v1') || '{}')); } catch { return merge({}); } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* navigation privée : on joue sans mémoire */ } };
 
@@ -59,6 +61,17 @@ function record(store, id, ok) {
   else { e.ko++; e.l = Math.max(0, e.l - 1); e.d = t; e.up = 0; }
   bump('n'); if (ok) bump('ok');
 }
+// Carnet d'erreurs. n : fautes, d : jour de la dernière, c et u : réussite déjà comptée et son jour.
+// Une erreur en sort après deux réussites, deux jours différents ; une nouvelle faute efface la première.
+function errKo(id) { S.err[id] = { n: (S.err[id]?.n || 0) + 1, d: today(), c: 0, u: 0 }; }
+function errOk(id) {
+  const e = S.err[id], t = today(); if (!e || e.u === t) return;
+  if (!e.c) { e.c = 1; e.u = t; return; }
+  delete S.err[id]; S.fixed++;
+  for (const p of Object.keys(S.mix)) if (id[0] === 'k' && p.split('|').includes(id.slice(2)) && !p.split('|').some(k => S.err['k:' + k])) delete S.mix[p];
+}
+// Deux kana pris l'un pour l'autre
+const mixUp = (a, b) => { const p = [a, b].sort().join('|'); S.mix[p] = (S.mix[p] || 0) + 1; };
 const lvl = k => S.kana[k]?.l ?? -1;
 const seenKana = s => Object.keys(S.kana).filter(k => KANA[k] && (!s || KANA[k].s === s));
 const dueKana = () => seenKana().filter(k => S.kana[k].d <= today());
@@ -124,16 +137,27 @@ function sayAll(items, onLine) {
 
 /* ---------- Effets sonores (fabriqués à la volée) ---------- */
 let ac;
+const audio = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
 function tone(f, at = 0, dur = 0.12, type = 'sine', vol = 0.14) {
   if (!S.cfg.sound) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    audio(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
     o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
   } catch { /* pas de son disponible */ }
 }
+// Sifflet d'arbitre : un souffle et deux notes très aiguës que la bille fait trembler
+function whistle(c, t, dur, vol) {
+  const out = c.createGain(), trill = c.createOscillator(), dev = c.createGain(), trem = c.createGain(), amp = c.createGain(), hiss = c.createBufferSource(), band = c.createBiquadFilter(), hg = c.createGain();
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol, t + 0.015); out.gain.setValueAtTime(vol, t + dur - 0.05); out.gain.linearRampToValueAtTime(0, t + dur); out.connect(c.destination);
+  amp.gain.value = 0.7; trem.gain.value = 0.3; trill.frequency.value = 38; dev.gain.value = 90; trill.connect(dev); trill.connect(trem).connect(amp.gain); amp.connect(out);
+  const nodes = [[2350, 0.5], [2790, 0.35]].map(([f, g]) => { const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * 0.9, t); o.frequency.linearRampToValueAtTime(f, t + 0.04); dev.connect(o.frequency); og.gain.value = g; o.connect(og).connect(amp); return o; });
+  const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  hiss.buffer = b; band.type = 'bandpass'; band.frequency.value = 2600; band.Q.value = 2; hg.gain.value = 0.25; hiss.connect(band).connect(hg).connect(amp);
+  [trill, hiss, ...nodes].forEach(n => { n.start(t); n.stop(t + dur + 0.02); });
+}
 const sfx = {
+  foul: short => { if (!S.cfg.sound) return; try { const t = audio().currentTime + 0.02; if (!short) whistle(ac, t, 0.13, 0.16); whistle(ac, t + (short ? 0 : 0.18), short ? 0.22 : 0.46, 0.16); } catch { /* pas de son disponible */ } },
   ok: () => { tone(880, 0, 0.1); tone(1318, 0.07, 0.16); },
   ko: () => { tone(196, 0, 0.18, 'triangle', 0.2); tone(155, 0.1, 0.22, 'triangle', 0.2); },
   tap: () => tone(660, 0, 0.05, 'sine', 0.06),

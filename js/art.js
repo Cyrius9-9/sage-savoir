@@ -47,23 +47,28 @@ function stampSVG(st, got = true) {
   <svg x="37" y="37" width="46" height="46" viewBox="0 0 64 64" class="motif">${MOTIFS[st.motif]}</svg></g></svg>`;
 }
 
-// Pon, le tanuki chef de gare
+// Un drapeau d'arbitre de touche, tenu en (36, 131) et penché vers la droite ; l'autre est son reflet
+const FLAG = '<g transform="translate(36 131) rotate(56)"><g class="flag"><path d="M0 8V-126" stroke="#e8d3b0" stroke-width="4.5" stroke-linecap="round"/><path d="M1-125q11-6 22 0t22 0v36q-11 6-22 0t-22 0z" fill="#e0301e"/><path d="M1-125q11-6 22 0v18q-11-6-22 0zM23-107q11 6 22 0v18q-11 6-22 0z" fill="#ffc629"/></g></g><path d="M31 104c-13 3-17 20-9 31 5 6 18 7 21-1 2-6-4-9-8-10-4-5-3-12 3-16z" fill="#6f4530"/>';
+
+// Pon, le tanuki chef de gare ; « foul » : il siffle la faute, deux drapeaux en croix
 function pon(mood = 'ok') {
   const eyes = {
     ok: '<circle cx="45" cy="63" r="4.5" fill="#1b1413"/><circle cx="75" cy="63" r="4.5" fill="#1b1413"/><circle cx="46.5" cy="61.300" r="1.5" fill="#fff"/><circle cx="76.5" cy="61.300" r="1.5" fill="#fff"/>',
     joy: '<path d="M39 66c2-7 10-7 12 0M69 66c2-7 10-7 12 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
     sad: '<circle cx="45" cy="65" r="4" fill="#1b1413"/><circle cx="75" cy="65" r="4" fill="#1b1413"/><path d="M38 58l10 3M82 58l-10 3" stroke="#f4dfc0" stroke-width="2.5" stroke-linecap="round"/>',
+    foul: '<circle cx="46" cy="65" r="4.5" fill="#1b1413"/><circle cx="74" cy="65" r="4.5" fill="#1b1413"/><circle cx="47.5" cy="63.300" r="1.5" fill="#fff"/><circle cx="75.5" cy="63.300" r="1.5" fill="#fff"/><path d="M35 53l16 6M85 53l-16 6" stroke="#2c1a12" stroke-width="4" stroke-linecap="round"/>',
     zzz: '<path d="M39 64h12M69 64h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
   }[mood];
-  const mouth = mood === 'joy' ? '<path d="M53 78c2 9 12 9 14 0z" fill="#b5392c"/>' : mood === 'sad' ? '<path d="M54 83c3-4 9-4 12 0" fill="none" stroke="#3a231b" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M53 78c2 4 6 3 7 0 1 3 5 4 7 0" fill="none" stroke="#3a231b" stroke-width="2.5" stroke-linecap="round"/>';
-  return `<svg class="pon" viewBox="0 0 120 150" role="img" aria-label="Pon, le tanuki chef de gare">
+  const whistle = '<g class="whistle"><path d="M54 79h23v7H66z" fill="#dfe5ee"/><circle cx="60" cy="87" r="8.500" fill="#dfe5ee"/><circle cx="60" cy="87" r="3.500" fill="#5b6785"/><path d="M66 79h5v3h-5z" fill="#5b6785"/></g>';
+  const mouth = mood === 'foul' ? whistle : mood === 'joy' ? '<path d="M53 78c2 9 12 9 14 0z" fill="#b5392c"/>' : mood === 'sad' ? '<path d="M54 83c3-4 9-4 12 0" fill="none" stroke="#3a231b" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M53 78c2 4 6 3 7 0 1 3 5 4 7 0" fill="none" stroke="#3a231b" stroke-width="2.5" stroke-linecap="round"/>';
+  return `<svg class="pon pon-${mood}" viewBox="${mood === 'foul' ? '-46 0 212 150' : '0 0 120 150'}" role="img" aria-label="Pon, le tanuki chef de gare">
   <path d="M88 128c18 6 26-8 20-20-3-7-12-8-16-2z" fill="#8d5d3f"/><path d="M104 103c6 3 7 12 3 18-3-1-9-9-3-18z" fill="#4b2f24"/>
   <ellipse cx="60" cy="118" rx="33" ry="29" fill="#8d5d3f"/><path d="M27 108c4-14 18-20 33-20s29 6 33 20l-9 4c-6-8-14-10-24-10s-18 2-24 10z" fill="#203a78"/><ellipse cx="60" cy="122" rx="21" ry="21" fill="#f4dfc0"/>
   <path d="M55 92h10l-2 14-3 5-3-5z" fill="#e5402b"/><ellipse cx="44" cy="144" rx="12" ry="5.5" fill="#4b2f24"/><ellipse cx="76" cy="144" rx="12" ry="5.5" fill="#4b2f24"/>
-  <path d="M30 108c-8 2-12 10-9 16 4 2 10-3 13-9z" fill="#6f4530"/><path class="arm" d="M88 110c12-1 19-12 18-20-6-3-15 4-21 13z" fill="#6f4530"/>
+  ${mood === 'foul' ? `${FLAG}<g transform="matrix(-1 0 0 1 120 0)">${FLAG}</g>` : '<path d="M30 108c-8 2-12 10-9 16 4 2 10-3 13-9z" fill="#6f4530"/><path class="arm" d="M88 110c12-1 19-12 18-20-6-3-15 4-21 13z" fill="#6f4530"/>'}
   <circle cx="27" cy="36" r="11" fill="#6f4530"/><circle cx="93" cy="36" r="11" fill="#6f4530"/><circle cx="27" cy="36" r="5" fill="#e9b79a"/><circle cx="93" cy="36" r="5" fill="#e9b79a"/>
   <path d="M60 26c-26 0-42 15-42 36 0 19 17 32 42 32s42-13 42-32c0-21-16-36-42-36z" fill="#a87350"/><path d="M60 50c-7 0-9 6-16 5-9-1-19 4-20 12 3 15 17 24 36 24s33-9 36-24c-1-8-11-13-20-12-7 1-9-5-16-5z" fill="#f4dfc0"/>
-  <path d="M31 63c2-9 14-12 21-4 4 6 0 14-8 15-8 0-14-4-13-11zM89 63c-2-9-14-12-21-4-4 6 0 14 8 15 8 0 14-4 13-11z" fill="#4b2f24"/>${mood === 'ok' || mood === 'sad' ? '<circle cx="45" cy="64" r="6.500" fill="#fff"/><circle cx="75" cy="64" r="6.500" fill="#fff"/>' : ''}<ellipse cx="60" cy="73" rx="5.5" ry="4" fill="#1b1413"/>${eyes}${mouth}
+  <path d="M31 63c2-9 14-12 21-4 4 6 0 14-8 15-8 0-14-4-13-11zM89 63c-2-9-14-12-21-4-4 6 0 14 8 15 8 0 14-4 13-11z" fill="#4b2f24"/>${mood !== 'joy' && mood !== 'zzz' ? '<circle cx="45" cy="64" r="6.500" fill="#fff"/><circle cx="75" cy="64" r="6.500" fill="#fff"/>' : ''}<ellipse cx="60" cy="73" rx="5.5" ry="4" fill="#1b1413"/>${eyes}${mouth}
   <circle cx="33" cy="79" r="4" fill="#f09a86" opacity=".7"/><circle cx="87" cy="79" r="4" fill="#f09a86" opacity=".7"/>
   <path d="M29 34c0-16 12-27 31-27s31 11 31 27z" fill="#203a78"/><path d="M27 32h66v8H27z" fill="#ffc629"/><path d="M27 40h66c4 0 6 6 2 7-22-5-48-5-70 0-4-1-2-7 2-7z" fill="#14264f"/><circle cx="60" cy="22" r="7" fill="#ffc629"/><path d="M57 18.500h6M57 22h6M60 18v9" stroke="#14264f" stroke-width="1.800"/></svg>`;
 }

@@ -42,7 +42,7 @@ Object.assign(T, {
     toEnd(q); setTimeout(() => say(p.v, undefined, true), 250);
   },
   reply(q, { u, p, i }) {
-    choice(q, { ask: `À vous : « ${esc(p.fr)} »`, cls: 'conv', prompt: u.items.slice(Math.max(0, i - 2), i).map(x => bubble(x)).join('') || `<p class="sub">C’est vous qui engagez la conversation.</p>`, cols: 1, opts: shuffle([p, ...lineFoils(u, p)]).map(x => ({ h: `<span class="kn">${phraseHTML(x)}</span>${phOn(x.r)}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `${ph(p.r)}`, memo: `<span class="kn">${p.k}</span>${p.note ? '. ' + tx(p.note) : ''}` }) });
+    choice(q, { ask: `À vous : « ${esc(p.fr)} »`, cls: 'conv', prompt: u.items.slice(Math.max(0, i - 2), i).map(x => bubble(x)).join('') || `<p class="sub">C’est vous qui engagez la conversation.</p>`, cols: 1, opts: shuffle([p, ...lineFoils(u, p)]).map(x => ({ h: `<span class="kn">${phraseHTML(x)}</span>${phOn(x.r)}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
     toEnd(q);
   },
   whole(q, { u }) {
@@ -51,19 +51,19 @@ Object.assign(T, {
   hole(q, { p }) {
     const on = S.cfg.romaji === 'on', show = (t, hid) => `<span class="tkp">${hid ? '<b class="gap">?</b>' : `<span class="kn">${t}</span>${on ? phJa(t) : ''}`}</span>`;
     choice(q, { ask: 'Complétez la phrase', prompt: `<b class="mean">${esc(p.fr)}</b><div class="tks">${p.tk.map((t, i) => show(t, i === p.hole)).join('')}</div>`, cols: [p.tk[p.hole], ...p.bad].some(t => t.length > 7) ? 1 : 2, opts: shuffle([p.tk[p.hole], ...p.bad]).map(t => ({ h: `<span class="kn">${t}</span>${on ? phJa(t) : ''}`, ok: t === p.tk[p.hole] })),
-      done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: whyOf(p) }) });
+      done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, right: `<span class="kn">${p.tk[p.hole]}</span> ${phJa(p.tk[p.hole])}`, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: whyOf(p) }) });
   },
   pex(q, { p }) {
     const f = uniqBy([...shuffle(unitById(p.id.split('.')[0]).items), ...shuffle(THEMES.filter(u => u.lv === unitById(p.id.split('.')[0]).lv).flatMap(u => u.items))].filter(x => x.ex && x.ex[1] !== p.ex[1]), x => x.ex[1]).slice(0, 2);
     choice(q, { ask: 'Que veut dire cette phrase ?', prompt: `<p class="kn ex-j" lang="ja">${exRuby(p.ex[0])}</p>${S.cfg.romaji === 'on' ? ph(romajiPhrase(exKana(p.ex[0]))) : ''}<span class="sub">${sayBtn(exText(p.ex[0]))}</span>`, cols: 1, opts: shuffle([p, ...f]).map(x => ({ h: esc(x.ex[1]), ok: x === p })),
-      done: ok => result(ok, { ph: p.id, voice: exText(p.ex[0]), msg: `${esc(p.ex[1])} ${ph(romajiPhrase(exKana(p.ex[0])))}`, memo: `<span class="kn">${p.jp}</span> ${ph(p.r)} ${esc(p.fr)}` }) });
+      done: ok => result(ok, { ph: p.id, voice: exText(p.ex[0]), right: esc(p.ex[1]), msg: `${ok ? esc(p.ex[1]) : `<span class="kn" lang="ja">${exRuby(p.ex[0])}</span>`} ${ph(romajiPhrase(exKana(p.ex[0])))}`, memo: `<span class="kn">${p.jp}</span> ${ph(p.r)} ${esc(p.fr)}` }) });
   },
   kcard(q, { p }) { newPh(p.id); q.innerHTML = `<p class="ask">Nouveau kanji</p>${kjCard(p)}`; say(p.v); contBtn(); },
   kmean(q, { p }) {
-    choice(q, { ask: 'Que veut dire ce kanji ?', prompt: `<span class="kn huge">${p.c}</span>`, cols: 2, opts: shuffle([p, ...kjFoils(p, 3)]).map(x => ({ h: esc(x.fr), ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn">${p.c}</span> = ${esc(p.fr)}. ${kjSay(p)}`, memo: 'Il reviendra un peu plus loin.' }) });
+    choice(q, { ask: 'Que veut dire ce kanji ?', prompt: `<span class="kn huge">${p.c}</span>`, cols: 2, opts: shuffle([p, ...kjFoils(p, 3)]).map(x => ({ h: esc(x.fr), ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn">${p.c}</span> = ${esc(p.fr)}. ${kjSay(p)}` }) });
   },
   kfind(q, { p }) {
-    choice(q, { ask: 'Trouvez le kanji', prompt: `<b class="mean">${esc(p.fr)}</b>`, cols: 3, opts: shuffle([p, ...kjFoils(p, 5)]).map(x => ({ h: x.c, c: 'kn', ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `${esc(p.fr)} = <span class="kn">${p.c}</span>. ${kjSay(p)}`, memo: 'Il reviendra un peu plus loin.' }) });
+    choice(q, { ask: 'Trouvez le kanji', prompt: `<b class="mean">${esc(p.fr)}</b>`, cols: 3, opts: shuffle([p, ...kjFoils(p, 5)]).map(x => ({ h: x.c, c: 'kn', ok: x === p, p: x })), done: (ok, o) => { if (!ok) ses.given = `<span class="kn">${o.p.c}</span> ${esc(o.p.fr)}`; result(ok, { ph: p.id, voice: p.v, slow: true, msg: `${esc(p.fr)} = <span class="kn">${p.c}</span>. ${kjSay(p)}` }); } });
   },
   kword(q, { p }) {
     const f = uniqBy([...shuffle(unitById(p.id.split('.')[0]).items), ...shuffle(KANJI.flatMap(u => u.items))].filter(x => x.k !== p.k), x => x.k).slice(0, 2);

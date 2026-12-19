@@ -40,10 +40,11 @@ function hello() {
 const daysToGo = () => S.depart ? Math.round((new Date(S.depart + 'T12:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5) : null;
 const VIEWS = {
   accueil() {
-    const [jp, fr, line] = hello(), nk = nextStation('h'), nkk = nextStation('k'), nu = UNITS.find(u => !S.done[u.id]), nm = THEMES.find(u => !S.done[u.id]), due = dueKana().length + duePh().length, log = dayLog(), goal = S.cfg.goal, pct = Math.min(1, log.xp / goal);
+    const [jp, fr, line] = hello(), nk = nextStation('h'), nkk = nextStation('k'), nu = UNITS.find(u => !S.done[u.id]), nm = THEMES.find(u => !S.done[u.id]), due = dueKana().length + duePh().length, nerr = errIds().length, log = dayLog(), goal = S.cfg.goal, pct = Math.min(1, log.xp / goal);
     const row = (b, dest, sub, info, act, x) => `<button class="dep" data-a="${act}" data-x="${x}">${b}<span class="dep-d"><b>${dest}</b><small>${sub}</small></span><span class="dep-i">${info}</span></button>`;
     const rows = [
       due ? row('<span class="badge l-r"><b>R</b></span>', 'Révisions', `${due} à revoir aujourd’hui`, 'à quai', 'review', '') : '',
+      nerr ? row('<span class="badge l-r"><b>!</b></span>', 'Carnet d’erreurs', `${plural(nerr, 'erreur')} à corriger`, '4 min', 'go', 'carnet/erreurs') : '',
       nk ? row(badge(nk.id, 'h'), esc(nk.city) + ' ' + lvTag(1), nk.kana.length ? `<span class="kn">${nk.kana.slice(0, 5).join(' ')}</span> ${phRow(nk.kana.slice(0, 5))}` : 'Petit っ et sons longs', '5 min', 'station', nk.id) : '',
       nkk ? row(badge(nkk.id, 'k'), esc(nkk.city) + ' ' + lvTag(1), nkk.kana.length ? `<span class="kn">${nkk.kana.slice(0, 5).join(' ')}</span> ${phRow(nkk.kana.slice(0, 5))}` : 'Les derniers sons', '5 min', 'station', nkk.id) : '',
       nu ? row(badge(nu.id, 'v'), esc(nu.title) + ' ' + lvTag(nu.lv), `${nu.items.length} expressions utiles`, '6 min', 'unit', nu.id) : '',
@@ -78,11 +79,13 @@ const VIEWS = {
     const cur = 'explorer' + (sub ? '/' + sub : '');
     return sign('explorer', 'Le pays, les usages et votre départ') + `<div class="wrap">${seg([['explorer', 'Carte'], ['explorer/phrases', 'Phrases'], ['explorer/culture', 'Culture'], ['explorer/depart', 'Départ']], cur)}${({ phrases: vPhrases, culture: vCulture, depart: vTrip }[sub] || vMap)()}</div>`;
   },
-  carnet() {
+  carnet(sub = '') {
+    const tabs = seg([['carnet', 'Mes tampons'], ['carnet/erreurs', 'Mes erreurs']], 'carnet' + (sub ? '/' + sub : ''));
+    if (sub) return sign('carnet', 'Ce qui vous résiste, pour y revenir') + `<div class="wrap">${tabs}${vErrors()}</div>`;
     const g = grade(), all = [...STATIONS, ...ALL_UNITS], got = all.filter(s => S.done[s.id]).length, ok = Object.values(S.days).reduce((a, d) => a + (d.ok || 0), 0), n = Object.values(S.days).reduce((a, d) => a + (d.n || 0), 0);
     const page = (t, l, c) => `<section class="page l-${c}"><h2>${t}</h2><div class="stamps">${l.map(s => `<button data-a="${'hk'.includes(c) ? 'station' : 'unit'}" data-x="${s.id}">${stampSVG(s, !!S.done[s.id])}</button>`).join('')}</div></section>`;
     const hard = seenKana().filter(k => S.kana[k].ko > 0).sort((a, b) => S.kana[b].ko / (S.kana[b].ok + 1) - S.kana[a].ko / (S.kana[a].ok + 1)).slice(0, 8);
-    return sign('carnet', `${got} tampons sur ${all.length}`) + `<div class="wrap"><section class="me">${pon('joy')}<div><label for="nm">Votre prénom</label><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Comment vous appeler ?"><h2>${g.name}</h2><div class="bar"><i style="width:${g.next ? (S.xp - g.from) / (g.next[0] - g.from) * 100 : 100}%"></i></div><p class="sub">${g.next ? `Encore ${g.next[0] - S.xp} points avant « ${g.next[1]} »` : 'Le plus haut grade du réseau'}</p></div>
+    return sign('carnet', `${got} tampons sur ${all.length}`) + `<div class="wrap">${tabs}<section class="me">${pon('joy')}<div><label for="nm">Votre prénom</label><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Comment vous appeler ?"><h2>${g.name}</h2><div class="bar"><i style="width:${g.next ? (S.xp - g.from) / (g.next[0] - g.from) * 100 : 100}%"></i></div><p class="sub">${g.next ? `Encore ${g.next[0] - S.xp} points avant « ${g.next[1]} »` : 'Le plus haut grade du réseau'}</p></div>
       <dl><div><dt>Série</dt><dd>${plural(streak(), 'jour')}</dd></div><div><dt>Points</dt><dd>${S.xp}</dd></div><div><dt>Réussite</dt><dd>${n ? Math.round(ok / n * 100) + ' %' : '–'}</dd></div><div><dt>Kana solides</dt><dd>${seenKana().filter(k => lvl(k) >= 3).length}</dd></div><div><dt>Mots et phrases</dt><dd>${ALL_ITEMS.filter(p => S.ph[p.id] && !p.kj).length}</dd></div><div><dt>Kanji</dt><dd>${KANJI.flatMap(u => u.items).filter(p => S.ph[p.id]).length}</dd></div></dl></section>
     ${lvReport()}
     ${hard.length ? `<section class="hard"><h2>Ceux qui vous résistent</h2><div>${hard.map(k => `<button class="chip kn" data-a="kana" data-x="${k}">${k}<small>${KANA[k].r}</small></button>`).join('')}</div></section>` : ''}
@@ -90,7 +93,7 @@ const VIEWS = {
   },
 };
 const AFTER = {
-  carnet() { $('#nm').addEventListener('change', e => { S.name = e.target.value.trim(); save(); if (S.name) toast(`Enchanté, ${S.name}.`); }); },
+  carnet(sub) { if (!sub) $('#nm').addEventListener('change', e => { S.name = e.target.value.trim(); save(); if (S.name) toast(`Enchanté, ${S.name}.`); }); },
   explorer(sub) { if (sub === 'depart') tripEvents(); if (sub === 'phrases') dicoEvents(); },
 };
 
