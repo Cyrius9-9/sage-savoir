@@ -121,7 +121,7 @@ UNITS.push(...[
 
 /* ---------- Conversations : a = l'autre, b = vous ---------- */
 const DIALOGUES = [
-  ['D01', 'Au konbini', 'コンビニ', 'sac', 'Vous posez votre bentō sur le comptoir. La caissière va enchaîner trois questions, toujours les mêmes.', `
+  ['D01', 'Au konbini', 'コンビニ', 'sac', 'Vous posez votre bentō sur le comptoir. La caissière va vous poser deux questions, toujours les mêmes.', `
 a | いらっしゃいませ | いらっしゃいませ | bienvenue ! | On n’y répond pas, un signe de tête suffit.
 b | これ を ください | これをください | je voudrais ceci
 a | おべんとう は あたためますか | お弁当は温めますか | je vous réchauffe le bentō ?
@@ -384,7 +384,7 @@ const KANJI = [
 一 | un | イチ | ひと(つ) | 一人 | ひとり | une personne
 二 | deux | ニ | ふた(つ) | 二人 | ふたり | deux personnes
 三 | trois | サン | みっ(つ) | 三月 | さんがつ | mars
-四 | quatre | シ | よん | 四時 | よじ | quatre heures
+四 | quatre | シ | よん、よ | 四時 | よじ | quatre heures
 五 | cinq | ゴ | いつ(つ) | 五分 | ごふん | cinq minutes
 六 | six | ロク | むっ(つ) | 六月 | ろくがつ | juin
 七 | sept | シチ | なな | 七時 | しちじ | sept heures
@@ -489,6 +489,6 @@ const KANJI = [
 古 | ancien | コ | ふる(い) | 中古 | ちゅうこ | d’occasion
 高 | haut, cher | コウ | たか(い) | 高校 | こうこう | le lycée
 安 | bon marché, paisible | アン | やす(い) | 安全 | あんぜん | la sécurité`],
-].map(([id, title, kana, motif, scene, t]) => ({ id, line: 'j', title, kana, motif, scene, items: lines(t).map(([c, fr, on, kun, w, wk, wfr], i) => ({ id: `${id}.${i}`, c, fr, on, kun, jp: w, k: wk, wfr, v: wk, r: wk === 'みずうみ' ? 'mizuumi' : romajiWord(wk), kj: 1 })) }));
+].map(([id, title, kana, motif, scene, t]) => ({ id, line: 'j', title, kana, motif, scene, items: lines(t).map(([c, fr, on, kun, w, wk, wfr], i) => ({ id: `${id}.${i}`, c, fr, on, kun, jp: w, k: wk, wfr, v: wk, r: ROMA[wk] || romajiWord(wk), kj: 1 })) }));
 
 const PHRASES = UNITS.flatMap(u => u.items);

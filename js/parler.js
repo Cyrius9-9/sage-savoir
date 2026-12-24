@@ -50,7 +50,7 @@ Object.assign(T, {
   },
   hole(q, { p }) {
     const on = romOn(p), show = (t, hid) => `<span class="tkp">${hid ? '<b class="gap">?</b>' : `<span class="kn">${t}</span>${on ? phJa(t) : ''}`}</span>`;
-    choice(q, { ask: 'Complétez la phrase', prompt: `<b class="mean">${esc(p.fr)}</b><div class="tks">${p.tk.map((t, i) => show(t, i === p.hole)).join('')}</div>`, cols: [p.tk[p.hole], ...p.bad].some(t => t.length > 7) ? 1 : 2, opts: shuffle([p.tk[p.hole], ...p.bad]).map(t => ({ h: `<span class="kn">${t}</span>${on ? phJa(t) : ''}`, ok: t === p.tk[p.hole] })),
+    choice(q, { ask: 'Complétez la phrase', prompt: `<b class="mean">${esc(p.fr)}</b><div class="tks">${p.tk.map((t, i) => show(t, i === p.hole)).join('')}${p.ask || ''}</div>`, cols: [p.tk[p.hole], ...p.bad].some(t => t.length > 7) ? 1 : 2, opts: shuffle([p.tk[p.hole], ...p.bad]).map(t => ({ h: `<span class="kn">${t}</span>${on ? phJa(t) : ''}`, ok: t === p.tk[p.hole] })),
       done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, right: `<span class="kn">${p.tk[p.hole]}</span> ${phJa(p.tk[p.hole])}`, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: whyOf(p) }) });
   },
   pex(q, { p }) {

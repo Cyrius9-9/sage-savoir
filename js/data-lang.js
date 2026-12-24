@@ -1,4 +1,10 @@
 // Ligne Voyage : phrases utiles, mémos de grammaire, culture, fêtes et préparation du départ.
+// Les mots que la règle générale lirait mal
+const ROMA = { は: 'wa', へ: 'e', を: 'o', では: 'dewa', こんにちは: 'konnichiwa', こんばんは: 'konbanwa',
+    // は se lit « wa » aussi à l'intérieur de ces mots ; et deux voyelles de deux mots collés ne s'allongent pas
+    それでは: 'soredewa', または: 'matawa', じつは: 'jitsuwa', あるいは: 'aruiwa', まずは: 'mazu wa', はない: 'wa nai', はいけない: 'wa ikenai', ことはない: 'koto wa nai', はもちろん: 'wa mochiron', はたぶん: 'wa tabun', はやはり: 'wa yahari', はたしか: 'wa tashika', からには: 'kara ni wa', にしては: 'ni shite wa', としては: 'to shite wa', とはかぎら: 'to wa kagira',
+    みずうみ: 'mizuumi', ものおと: 'monooto', ものおき: 'monooki', しょうか: 'shōka',
+    そのうち: 'sonouchi', そのうえ: 'sonoue', じょおう: 'joō', ふうん: 'fuun', うろうろ: 'urouro' };
 
 // id, titre, kana, motif, [titre du mémo, exemple, texte], phrases
 // phrase : [en kana avec espaces, écriture réelle, français, note]
@@ -117,12 +123,8 @@ function vox(jp) {
   return { 四: 'よん', 七: 'なな', 九: 'きゅう' }[jp] || D.reduce((s, [a, b]) => s.replaceAll(a, b), jp);
 }
 function romajiPhrase(p) {
-  const X = { は: 'wa', へ: 'e', を: 'o', では: 'dewa', こんにちは: 'konnichiwa', こんばんは: 'konbanwa',
-    // は se lit « wa » aussi à l'intérieur de ces mots ; et deux voyelles de deux mots collés ne s'allongent pas
-    それでは: 'soredewa', または: 'matawa', じつは: 'jitsuwa', あるいは: 'aruiwa', まずは: 'mazu wa', はない: 'wa nai', はいけない: 'wa ikenai', ことはない: 'koto wa nai', はもちろん: 'wa mochiron', はたぶん: 'wa tabun', はやはり: 'wa yahari', はたしか: 'wa tashika', からには: 'kara ni wa', にしては: 'ni shite wa', としては: 'to shite wa', とはかぎら: 'to wa kagira',
-    みずうみ: 'mizuumi', ものおと: 'monooto', ものおき: 'monooki', しょうか: 'shōka' };
   // le か des questions s'écrit à part : « desu ka »
-  return p.split(' ').map(w => X[w] || (/(.す|した|せん|しょう)か$/.test(w) ? romajiWord(w.slice(0, -1)) + ' ka' : romajiWord(w))).join(' ');
+  return p.replace(/っ /g, 'っ').split(' ').map(w => ROMA[w] || (/(.す|した|せん|しょう)か$/.test(w) ? romajiWord(w.slice(0, -1)) + ' ka' : romajiWord(w))).join(' ');
 }
 
 /* ---------- Savoir-vivre : jeu « Ça se fait ? » ---------- */

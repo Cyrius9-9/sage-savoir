@@ -29,10 +29,13 @@ const checkBtn = id => `<button class="btn big" data-a="check" data-x="${id}">${
 function checkSteps(u) {
   const mix = (L, types) => { const q = shuffle(L); return Array.from({ length: CHECK_N }, (_, i) => [q[i % q.length], types[(i % q.length + Math.floor(i / q.length)) % types.length]]); };
   if (u.kana && 'hk'.includes(u.line)) {
-    if (!u.kana.length) return sample(WORDS.filter(w => w.s === u.line && w.n === 14), CHECK_N).map(w => ({ t: 'wread', w }));
-    return mix(u.kana, [fine() ? 'type' : 'read', 'listen', 'trace', 'find']).map(([k, t]) => t !== 'trace' ? { t, k } : STROKES[k] ? { t, k, free: 1 } : { t: 'read', k });
+    if (!u.kana.length) return sample(WORDS.filter(w => w.s === u.line && w.n === 14), CHECK_N).map((w, i) => ({ t: ['wtype', 'wread', 'build', 'wread'][i % 4], w }));
+    return mix(u.kana, ['type', 'listen', 'trace', 'find']).map(([k, t]) => t !== 'trace' ? { t, k } : STROKES[k] ? { t, k, free: 1 } : { t: 'read', k });
   }
-  if (u.line === 'd') return sample(u.items.map((p, i) => ({ t: p.who === 'a' ? 'heard' : 'reply', u, p, i })), CHECK_N).sort((a, b) => a.i - b.i);
+  if (u.line === 'd') { // vos répliques courtes s'écrivent, deux au plus
+    const mine = sample(u.items.filter(p => p.who === 'b' && canWrite(p)), 2);
+    return sample(u.items.map((p, i) => ({ t: mine.includes(p) ? 'pwrite' : p.who === 'a' ? 'heard' : 'reply', u: mine.includes(p) ? undefined : u, p, i })), CHECK_N).sort((a, b) => a.i - b.i);
+  }
   return mix(u.items, { v: ['pwrite', 'plisten', 'order', 'pmean'], m: ['pwrite', 'plisten', 'spell', 'pmean'], g: ['hole', 'order', 'hole', 'plisten'], j: ['pread', 'kfind', 'kmean', 'kword'] }[u.line])
     .map(([p, t]) => ({ t: (t === 'order' && p.tk.length < 3) || (t === 'pwrite' && !canWrite(p)) ? 'pjp' : t, p }));
 }

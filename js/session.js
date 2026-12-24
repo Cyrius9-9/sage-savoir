@@ -77,7 +77,8 @@ function result(ok, { msg = '', memo = '', k, ph, voice, slow, x, right, bad } =
   if (!step.redo && !fails) {
     const was = ph && S.ph[ph]?.l;
     for (const x of [].concat(k || [])) if (KANA[x]) { const l = lvl(x); record(S.kana, x, ok); if (lvl(x) > l) ses.up.add(x); }
-    if (ph && !(ok && (ses.hint || tooEasy(step)))) { record(S.ph, ph, ok); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
+    if (ph && !(ok ? ses.hint || tooEasy(step) : step.t === 'speak')) { // au micro, l'appareil a pu mal entendre : pas de baisse de niveau
+      record(S.ph, ph, ok); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
     ok ? ses.ok++ : ses.ko++; ses.row = ok ? 0 : ses.row + 1;
   }
   if (!fails && !(ok && ses.hint)) note(step, ok, x, bad);
@@ -229,10 +230,11 @@ const pFoils = p => { const ok = x => x !== p && !near(x, p) && x.k !== p.k, u =
 const blocks = tk => { const out = [[]]; tk.forEach(t => { out.at(-1).push(t); if (/^(は|を|に|で|が|へ|も|から|まで|きのう|あした|きょう|まいにち|いま|もう)$/.test(t)) out.push([]); }); return out.map(b => b.join(' ')).filter(Boolean); };
 const sameOrder = (got, want) => { const a = blocks(got), b = blocks(want); return a.at(-1) === b.at(-1) && a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|'); };
 // Les phrases longues se coupent entre les mots, jamais au milieu
-const phraseHTML = p => p.tk.map(t => `<span>${t}</span>`).join(' ');
+GRAMMAR.flatMap(u => u.items).forEach(p => { if (/\?$/.test(p.fr)) { p.ask = '？'; p.v += '？'; } }); // une question sans か ne s'entend qu'à l'intonation
+const phraseHTML = p => p.tk.map(t => `<span>${t}</span>`).join(' ') + (p.ask || '');
 // Phrase d'exemple annotée : {kanji|lecture}, mots séparés par des espaces
 const exRuby = a => a.split(' ').map(t => `<span>${t.replace(/\{([^|}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>')}</span>`).join(' ');
-const exKana = a => a.replace(/\{[^|}]+\|([^}]+)\}/g, '$1').replace(/[、。！？]/g, '');
+const exKana = a => a.replace(/\{[^|}]+\|は\}/g, 'ハ').replace(/\{[^|}]+\|([^}]+)\}/g, '$1').replace(/[、。！？]/g, '');
 const exText = a => a.replace(/\{([^|}]+)\|[^}]+\}/g, '$1').replace(/ /g, '');
 const exBox = p => p.ex ? `<div class="exs"><p class="ask">En situation</p><p class="kn ex-j" lang="ja">${exRuby(p.ex[0])}</p>${ph(romajiPhrase(exKana(p.ex[0])))}<p class="ex-f">${esc(p.ex[1])} ${sayBtn(exText(p.ex[0]))}</p></div>` : '';
 
