@@ -1,12 +1,12 @@
 // Mots, conversations, grammaire et kanji : écrans, séances et petit dictionnaire.
 
 const kanaOnly = s => /^[ぁ-ヿ ]+$/.test(s);
-const phOn = r => romOn() ? ph(r) : '';
+const phOn = (r, p) => romOn(p) ? ph(r) : '';
 const seenIn = u => u.items.filter(p => S.ph[p.id]).length;
 const uniqBy = (a, f) => { const s = new Set(); return a.filter(x => !s.has(f(x)) && s.add(f(x))); };
 
 /* ---------- Étapes : conversations ---------- */
-const bubble = (p, hide) => `<div class="bub ${p.who}"><div><span class="kn">${phraseHTML(p)}</span>${phOn(p.r)}${hide ? '' : `<small>${esc(p.fr)}</small>`}</div>${sayBtn(p.v)}</div>`;
+const bubble = (p, hide) => `<div class="bub ${p.who}"><div><span class="kn">${phraseHTML(p)}</span>${phOn(p.r, p)}${hide ? '' : `<small>${esc(p.fr)}</small>`}</div>${sayBtn(p.v)}</div>`;
 const lineFoils = (u, p) => { const ok = x => x.who === p.who && x.fr !== p.fr && x.k !== p.k; return uniqBy([...sample(u.items.filter(ok), 2), ...sample(DIALOGUES.flatMap(d => d.items).filter(ok), 4)], x => x.k).slice(0, 2); };
 const toEnd = q => { const c = $('.conv', q); c.scrollTop = c.scrollHeight; };
 
@@ -32,7 +32,7 @@ Object.assign(T, {
   spell(q, { p }) {
     const u = splitKana(p.k), kt = /[ァ-ヺ]/.test(u[0]); if (p.k.includes(' ') || u.length < 2 || u.length > 8) return T.pjp(q, { p });
     const extra = sample(Object.values(KANA).filter(x => x.s === (kt ? 'k' : 'h') && x.k.length === 1 && !u.includes(x.k) && x.row.length === 1 && 'kstnhmyr'.includes(x.row)).map(x => x.k), u.length < 4 ? 3 : 2);
-    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(p.fr)}</b><span class="sub">${p.r} ${ph(p.r)} ${sayBtn(p.v)}</span>`, parts: u, extra, done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn">${p.k}</span> ${ph(p.r)} ${esc(p.fr)}` }) });
+    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(p.fr)}</b><span class="sub">${romOn(p) ? `${p.r} ${ph(p.r)}` : ''} ${sayBtn(p.v)}</span>`, parts: u, extra, done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn">${p.k}</span> ${ph(p.r)} ${esc(p.fr)}` }) });
   },
   scene(q, { u }) {
     q.innerHTML = `<div class="rule scene"><p class="ask">Conversation</p>${motif(u.motif)}<h2>${esc(u.title)}</h2><p class="lead">${esc(u.scene)}</p><p class="sub">On vous parle à gauche, vous répondez à droite.</p></div>`; contBtn('Entrer en scène');
@@ -42,14 +42,14 @@ Object.assign(T, {
     toEnd(q); setTimeout(() => say(p.v, undefined, true), 250);
   },
   reply(q, { u, p, i }) {
-    choice(q, { ask: `À vous : « ${esc(p.fr)} »`, cls: 'conv', prompt: u.items.slice(Math.max(0, i - 2), i).map(x => bubble(x)).join('') || `<p class="sub">C’est vous qui engagez la conversation.</p>`, cols: 1, opts: shuffle([p, ...lineFoils(u, p)]).map(x => ({ h: `<span class="kn">${phraseHTML(x)}</span>${phOn(x.r)}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
+    choice(q, { ask: `À vous : « ${esc(p.fr)} »`, cls: 'conv', prompt: u.items.slice(Math.max(0, i - 2), i).map(x => bubble(x)).join('') || `<p class="sub">C’est vous qui engagez la conversation.</p>`, cols: 1, opts: shuffle([p, ...lineFoils(u, p)]).map(x => ({ h: `<span class="kn">${phraseHTML(x)}</span>${phOn(x.r, x)}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
     toEnd(q);
   },
   whole(q, { u }) {
     q.innerHTML = `<p class="ask">La scène en entier</p>${hasVoice() ? `<button class="btn ghost" data-a="play-all" data-x="${u.id}">${icon('sound')}Tout écouter</button>` : ''}<div class="talk">${u.items.map(x => bubble(x)).join('')}</div>`; contBtn('Terminer');
   },
   hole(q, { p }) {
-    const on = romOn(), show = (t, hid) => `<span class="tkp">${hid ? '<b class="gap">?</b>' : `<span class="kn">${t}</span>${on ? phJa(t) : ''}`}</span>`;
+    const on = romOn(p), show = (t, hid) => `<span class="tkp">${hid ? '<b class="gap">?</b>' : `<span class="kn">${t}</span>${on ? phJa(t) : ''}`}</span>`;
     choice(q, { ask: 'Complétez la phrase', prompt: `<b class="mean">${esc(p.fr)}</b><div class="tks">${p.tk.map((t, i) => show(t, i === p.hole)).join('')}</div>`, cols: [p.tk[p.hole], ...p.bad].some(t => t.length > 7) ? 1 : 2, opts: shuffle([p.tk[p.hole], ...p.bad]).map(t => ({ h: `<span class="kn">${t}</span>${on ? phJa(t) : ''}`, ok: t === p.tk[p.hole] })),
       done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, right: `<span class="kn">${p.tk[p.hole]}</span> ${phJa(p.tk[p.hole])}`, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: whyOf(p) }) });
   },
@@ -67,7 +67,7 @@ Object.assign(T, {
   },
   kword(q, { p }) {
     const f = uniqBy([...shuffle(unitById(p.id.split('.')[0]).items), ...shuffle(KANJI.flatMap(u => u.items))].filter(x => x.k !== p.k), x => x.k).slice(0, 2);
-    choice(q, { ask: 'Comment se lit ce mot ?', prompt: `<span class="kn word">${p.jp}</span><span class="sub">${esc(p.wfr)}</span>`, cols: 1, opts: shuffle([p, ...f]).map(x => ({ h: `<span class="kn">${x.k}</span>${ph(x.r)}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: kjSay(p) }) });
+    choice(q, { ask: 'Comment se lit ce mot ?', prompt: `<span class="kn word">${p.jp}</span><span class="sub">${esc(p.wfr)}</span>`, cols: 1, opts: shuffle([p, ...f]).map(x => ({ h: `<span class="kn">${x.k}</span>${phOn(x.r, p)}`, ok: x === p })), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: kjSay(p) }) });
   },
   kwrite(q, { p }) {
     q.innerHTML = `<p class="ask">Suivez le modèle : « ${esc(p.fr)} »</p><div class="padbox"></div><button class="link" id="help">${icon('bulb')}Montrer le trait</button>`;
@@ -82,7 +82,7 @@ const lot = (u, size, max) => { const un = u.items.filter(p => !S.ph[p.id]), it 
 const PLAN = {
   v: u => ({ steps: unitSteps(u) }),
   m(u) {
-    const { it, left, first } = lot(u, 6, 8), steps = first ? [{ t: 'rule', r: u.memo }] : [];
+    const { it, left, first } = lot(u, 6, 8), steps = first && !THEMES.some(x => x !== u && x.memo[0] === u.memo[0] && S.done[x.id]) ? [{ t: 'rule', r: u.memo }] : []; // un conseil déjà lu ne revient pas
     if (!it.length) return { steps: [...sample(u.items, 12).map((p, i) => ({ t: ['pmean', 'spell', 'plisten', 'pjp'][i % 4], p })), ...sample(u.items.filter(p => p.ex), 2).map(p => ({ t: 'pex', p }))] };
     it.forEach((p, i) => { steps.push({ t: 'pcard', p }); if (i) steps.push({ t: i % 2 ? 'pmean' : 'pjp', p: it[i - 1] }); });
     steps.push({ t: 'pairs', ph: uniqBy(shuffle(it), p => p.k).slice(0, 5) });
@@ -147,7 +147,7 @@ function vUnits(sub) {
   const t = TALK[sub], LL = LINES[t.l], ls = [...new Set(LL.map(u => u.lv))], cur = ls.includes(lvSel[sub]) ? lvSel[sub] : (LL.find(u => !S.done[u.id]) || LL[LL.length - 1]).lv, L = ls.length > 1 ? LL.filter(u => u.lv === cur) : LL, nx = LL.find(u => !S.done[u.id]), all = LL.flatMap(u => u.items), n = all.filter(p => S.ph[p.id]).length, big = 'mj'.includes(t.l), dn = LL.filter(u => S.done[u.id]).length;
   return `<div class="uhead l-${t.l}"><div><h2>${t.h}</h2><p>${t.p}</p></div><p class="ucount"><b>${big ? n : dn}</b> sur ${big ? all.length : LL.length}</p></div>
   ${ls.length > 1 ? `<div class="tog lvpick" role="group" aria-label="Choisir le niveau">${ls.map(l => `<button class="${l === cur ? 'on' : ''}" aria-pressed="${l === cur}" data-a="lvsel" data-x="${sub}:${l}">${lvTag(l)}<span>${NIV[l].t}</span></button>`).join('')}</div>` : ''}
-  <div class="ucards l-${t.l}">${L.map(u => { const s = seenIn(u), d = S.done[u.id]; return `<button class="ucard ${d ? 'done' : u === nx ? 'next' : ''}" data-a="unit" data-x="${u.id}">${t.l === 'j' ? `<span class="kn uk">${u.items[0].c}</span>` : motif(u.motif)}<span><b>${esc(u.title)} ${lvTag(u.lv)}</b><small><span class="kn">${u.kana}</span> ${exPh(u.kana)}</small></span>${d ? doneTag(u.id) : big && s ? `<span class="pill">${s} sur ${u.items.length}</span>` : u === nx ? '<span class="pill">À suivre</span>' : ''}</button>`; }).join('')}</div>`;
+  <div class="ucards l-${t.l}">${L.map(u => { const s = seenIn(u), d = S.done[u.id]; return `<button class="ucard ${d ? 'done' : u === nx ? 'next' : ''}" data-a="unit" data-x="${u.id}">${t.l === 'j' ? `<span class="kn uk">${u.items[0].c}</span>` : motif(u.motif)}<span><b>${esc(u.title)} ${lvTag(u.lv)}</b><small><span class="kn">${u.kana}</span> ${exPh(u.kana)}</small></span>${d ? doneTag(u.id) : big && s ? `<span class="pill">${s} sur ${u.items.length}</span>` : u === nx ? '<span class="pill">À suivre</span>' : ''}</button>`; }).join('')}</div>${sub === 'dialogues' ? vTexts() : ''}`;
 }
 
 /* ---------- Petit dictionnaire ---------- */

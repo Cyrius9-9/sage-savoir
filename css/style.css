@@ -368,3 +368,7 @@ h2 .lvt { font-size: 13px; vertical-align: 4px; margin-left: 4px; }
 .scn { display: grid; justify-items: center; gap: 14px; text-align: center; margin: auto; } .scn .pon { width: 130px; } .scn p { max-width: 34ch; }
 .home .wide-card.full { margin: 0; grid-column: 1 / -1; } .abc-link > .kn { flex: none; }
 .wide-card.full + .paths, .wide-card.full + .wide-card.full { margin-top: 12px; }
+.txt { display: grid; gap: 14px; text-align: left; width: 100%; } .txl { border-bottom: 1px solid var(--line, var(--soft)); padding-bottom: 10px; } .txl > p { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin: 0; } .txl .ex-j { font-size: 20px; } .txl .ex-f { color: var(--mute); }
+.ucards + .uhead { margin-top: 34px; }
+.t-tq { justify-content: flex-start; } .t-tq .prompt { flex: none; display: block; max-height: none; min-height: 0; padding: 6px 0 14px; } .t-tq .opts { flex: none; } .t-tq .txl .ph { font-size: 14px; } .t-tq .txl + .txl { margin-top: 12px; } .t-tq .ask { position: sticky; top: -10px; z-index: 1; background: var(--bg); padding: 8px 0; }
+.kn.ex-j, .ex-j .kn { font-family: inherit; font-weight: 500; }

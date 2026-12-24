@@ -15,7 +15,7 @@ const LINE_NAME = { h: 'Hiragana', k: 'Katakana', v: 'Voyage', m: 'Mots', d: 'Di
 const errsNow = () => errIds().filter(id => S.err[id].u !== today());
 function lessonTrain(u, why) {
   const st = !!u.city, some = st ? 0 : seenIn(u);
-  return { b: badge(u.id, u.line), dest: `${esc(u.city || u.title)} ${lvTag(u.lv)}`, info: st ? '5 min' : '6 min', act: st ? 'station' : 'unit', go: st ? 'station-go' : 'unit-go', x: u.id, why,
+  return { b: badge(u.id, u.line), dest: `${esc(u.city || u.title)} ${lvTag(u.lv)}`, info: st && u.kana.length && u.kana.every(k => MEMO[k]) ? '7 min' : '6 min', act: st ? 'station' : 'unit', go: st ? 'station-go' : 'unit-go', x: u.id, why,
     sub: st ? (u.kana.length ? `<span class="kn">${u.kana.slice(0, 5).join(' ')}</span> ${phRow(u.kana.slice(0, 5))}` : 'Petit っ et sons longs') : some ? `${LINE_NAME[u.line]} · ${some} vus sur ${u.items.length}` : `${LINE_NAME[u.line]} · <span class="kn">${u.kana}</span> ${exPh(u.kana)}` };
 }
 // Tout ce qui peut partir, dans l'ordre conseillé : ce qu'on est en train d'oublier passe avant la nouveauté
@@ -25,8 +25,8 @@ function trains() {
   const err = e && r('!', 'Vos erreurs', `${plural(e, 'erreur')} à corriger`, '4 min', 'errs', '', 'Les reprendre maintenant évite de buter dessus plus loin.');
   const chq = chk.length && r('C', 'Contrôle', plural(chk.length, 'tampon à confirmer', 'tampons à confirmer'), '2 min', 'check', chk[0].id, 'Huit questions pour rendre un tampon définitif.');
   const u = nextLesson(), les = u && lessonTrain(u, Object.keys(S.done).length ? 'Vous êtes à jour : place à la suite.' : 'Tout commence ici : cinq signes et leur son.');
-  const d = hasVoice() && DIALOGUES.find(x => S.done[x.id] && !S.done[x.id].ear && S.done[x.id].d < today()), ear = d && r('É', 'À l’oreille', `${esc(d.title)}, sans texte`, '3 min', 'ear', d.id, 'Vous connaissez cette scène : la comprenez-vous sans la lire ?');
-  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, les, ear, rev, err].filter(Boolean);
+  const d = hasVoice() && DIALOGUES.find(x => S.done[x.id] && !S.done[x.id].ear && S.done[x.id].d < today()), h = lineOf('h').every(x => S.done[x.id]), txt = h && TEXTS.find(x => S.best[x.id] === undefined && (x.lv === 1 ? nDone('m') >= 3 : u?.lv >= x.lv)), lec = txt && r('L', 'Lecture', `${esc(txt.title)} ${lvTag(txt.lv)}`, '3 min', 'text', txt.id, 'Un petit texte entier, puis trois questions.'), ear = d && r('É', 'À l’oreille', `${esc(d.title)}, sans texte`, '3 min', 'ear', d.id, 'Vous connaissez cette scène : la comprenez-vous sans la lire ?');
+  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, ...(today() % 2 ? [ear, lec, les] : [les, ear, lec]), rev, err].filter(Boolean);
   const more = [...first.slice(1), ...'hkvmgdj'.split('').map(nextOf).filter(x => x && x !== u).map(x => lessonTrain(x))];
   return [first[0] || more[0], [...new Set(more)].filter(t => t !== first[0])];
 }
@@ -57,11 +57,11 @@ T.breath = (q, { E }) => {
 const canWrite = p => !p.kj && !(p.hole >= 0) && /^[ぁ-ヿ ]+$/.test(p.k) && p.k.replace(/ /g, '').length <= 14;
 function reviewStep(p, i) {
   const l = S.ph[p.id]?.l || 0, t = L => ({ t: L[i % L.length], p }), long = p.tk?.length >= 3;
-  if (p.kj) return t(l <= 1 ? ['kmean', 'kfind'] : l <= 3 ? ['kword', 'kfind', 'kmean'] : ['pread', 'kword']);
+  if (p.kj) return t(l <= 1 ? ['kmean', 'kfind'] : l === 2 ? ['kword', 'kfind', 'kmean'] : ['pread']);
   if (p.hole >= 0) return t(l >= 3 && p.tk.length >= 4 ? ['order', 'hole'] : ['hole']);
   if (l <= 1) return t(['pmean', 'plisten']);
   const n = splitKana(p.k).length, mid = ['pjp', ...(long ? ['order'] : []), ...(p.id[0] === 'M' && !p.k.includes(' ') && n > 1 && n < 9 ? ['spell'] : [])];
-  if (l <= 3) return t(mid);
+  if (l === 2) return t(mid);
   if (long && i % 2 && micOK()) return { t: 'speak', p, mode: 'recall' };
   return canWrite(p) ? { t: 'pwrite', p } : t(mid);
 }
@@ -71,10 +71,10 @@ Object.assign(T, {
   // Du français au japonais, sans choix proposé. Un autre mot déjà vu, de même sens, est accepté aussi
   pwrite(q, { p }) {
     const same = [p, ...ALL_ITEMS.filter(x => x !== p && !x.kj && S.ph[x.id] && near(x, p))];
-    typed(q, { ask: 'Écrivez-le en japonais, en lettres latines', prompt: `<b class="mean">${esc(p.fr)}</b>`, good: v => same.some(x => kanaRead(v, x)), max: 60, hint: start(p), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${p.r} ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
+    typed(q, { ask: 'Écrivez-le en japonais, en lettres latines', prompt: `<b class="mean">${esc(p.fr)}</b>`, good: v => same.some(x => kanaRead(v, x)), max: 60, hint: !ses.check && start(p), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${p.r} ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
   },
   pread(q, { p }) {
-    typed(q, { ask: 'Lisez ce mot, écrivez-le en lettres latines', prompt: `<span class="kn word">${p.jp}</span><span class="sub">${esc(p.wfr || p.fr)}</span>`, good: v => kanaRead(v, p), max: 40, hint: start(p), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: kjSay(p) }) });
+    typed(q, { ask: 'Lisez ce mot, écrivez-le en lettres latines', prompt: `<span class="kn word">${p.jp}</span><span class="sub">${esc(p.wfr || p.fr)}</span>`, good: v => kanaRead(v, p), max: 40, hint: !ses.check && start(p), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: kjSay(p) }) });
   },
 });
 
@@ -137,10 +137,23 @@ A.place = line => {
 
 /* ---------- À l'oreille : une scène entière, sans texte ---------- */
 const words = s => s.toLowerCase().match(/[a-zà-ÿœ]{5,}|\d+/g) || [];
-const clash = (x, y) => near(x, y) || words(x.fr).some(w => words(y.fr).includes(w));
-const LINES_D = () => DIALOGUES.flatMap(d => d.items).filter(x => x.fr.length >= 10);
-const earLines = u => u.items.filter(p => p.fr.length >= 10);
-const earFoils = (u, p) => { const out = []; for (const x of shuffle(LINES_D())) if (![...u.items, ...out].some(y => clash(x, y)) && out.push(x) === 2) break; return out; };
+// Des phrases proches de la scène mais jamais dites : le thème ne suffit pas pour deviner
+const NEAR = {
+  D01: ['ça fait 860 yens', 'voulez-vous des baguettes ?', 'en espèces, s’il vous plaît', 'voulez-vous un reçu ?', 'je vous réchauffe la soupe ?'],
+  D02: ['nous sommes trois', 'du thé, s’il vous plaît', 'les sushi sont délicieux', 'alors, deux sushi, s’il vous plaît', 'avez-vous réservé ?', 'et comme dessert ?'],
+  D03: ['un thé, s’il vous plaît', 'sucré ou non sucré ?', 'avez-vous du lait ?', 'petit ou grand ?', 'un gâteau, s’il vous plaît'],
+  D04: ['bonjour, je voudrais aller à Ōsaka', 'c’est la voie 4', 'vers sept heures', 'un aller-retour, s’il vous plaît', 'fenêtre ou couloir ?', 'une place libre, s’il vous plaît'],
+  D05: ['ça fait 4 200 yens', 'environ vingt minutes', 'à l’aéroport, s’il vous plaît', 'tournez à gauche, s’il vous plaît', 'payez-vous par carte ?'],
+  D06: ['votre chambre est au deuxième étage', 'à partir de six heures', 'le petit-déjeuner n’est pas compris', 'votre carte, s’il vous plaît', 'je n’ai pas de réservation'],
+  D07: ['je viens du Canada', 'vous parlez bien français !', 'non, c’est la deuxième fois', 'quel est votre travail ?', 'j’habite à Tokyo'],
+  D08: ['tournez à gauche au prochain coin de rue', 'excusez-moi, où est l’hôtel ?', 'oui, c’est à quinze minutes environ', 'il faut prendre le bus', 'traversez le pont'],
+  D09: ['c’est un peu grand', 'nous l’avons aussi en petite taille', 'l’avez-vous en bleu ?', 'c’est trop cher', 'je vais réfléchir'],
+  D10: ['j’ai mal au ventre', 'depuis ce matin', 'prenez ce médicament deux fois par jour', 'avez-vous des allergies ?', 'je tousse beaucoup'],
+  D11: ['que faites-vous ce soir ?', 'on va au cinéma ensemble ?', 'retrouvons-nous devant le café', 'sept heures, ça vous va ?', 'désolé, je suis occupé'],
+  D12: ['sans doute à l’hôtel', 'il est rouge et grand', 'excusez-moi, j’ai perdu mon téléphone', 'un passeport et des clés', 'non, ce n’est pas le mien'],
+};
+const earLines = u => u.items.filter(p => p.fr.length >= 10 && !/merci beaucoup$/.test(p.fr));
+const earFoils = (u, p) => { const like = x => words(x).filter(w => words(p.fr).includes(w)).length; return shuffle(NEAR[u.id]).sort((a, b) => like(b) - like(a)).slice(0, 2).map(fr => ({ fr })); };
 const earBtn = u => hasVoice() ? `<button class="btn ghost" data-a="ear" data-x="${u.id}">${icon('sound')}À l’oreille${S.done[u.id].ear ? ' : réussi' : ''}</button>` : '';
 const earPlay = (u, t, c) => `<button class="btn ${c}" data-a="ear-play" data-x="${u.id}">${icon('sound')}${t}</button>`;
 A['ear-play'] = id => sayAll(unitById(id).items, () => {});
@@ -150,6 +163,23 @@ A.ear = id => {
   const u = unitById(id); closeSheet();
   startSession({ line: 'd', steps: [{ t: 'ear', u }, ...shuffle(earLines(u)).slice(0, 5).map(p => ({ t: 'earq', u, p })), { t: 'whole', u }], onEnd: ({ acc }) => {
     const good = acc >= 0.6; if (good && S.done[id]) { S.done[id].ear = today(); save(); }
-    return { title: good ? 'Compris à l’oreille !' : 'L’oreille se fait', text: good ? 'Vous avez suivi une vraie conversation, sans une ligne de texte.' : 'Réécoutez la scène demain : chaque écoute en éclaire un peu plus.', bonus: 15, ...suite() };
+    return { title: good ? 'Compris à l’oreille !' : 'L’oreille se fait', text: good ? 'Vous avez reconnu l’essentiel de la scène sans lire une ligne.' : 'Réécoutez la scène demain : chaque écoute en éclaire un peu plus.', bonus: 15, ...suite() };
   } });
 };
+
+/* ---------- Lire un texte entier ---------- */
+const textById = id => TEXTS.find(x => x.id === id), lineJp = l => `<span class="kn ex-j" lang="ja">${exRuby(l.a + '。')}</span>`;
+const textHTML = (x, fr) => x.L.map(l => `<div class="txl"><p>${lineJp(l)}${sayBtn(exText(l.a))}</p>${S.cfg.romaji === 'on' ? ph(romajiPhrase(exKana(l.a))) : ''}${fr ? `<p class="ex-f">${esc(l.fr)}</p>` : ''}</div>`).join('');
+const textPlay = x => hasVoice() ? `<button class="btn ghost" data-a="text-play" data-x="${x.id}">${icon('sound')}Tout écouter</button>` : '';
+A['text-play'] = id => sayAll(textById(id).L.map(l => ({ v: exText(l.a) })), () => {});
+T.text = (q, { u }) => { q.innerHTML = `<p class="ask">Lisez à votre rythme</p><div class="txt"><h2>${esc(u.title)} ${lvTag(u.lv)}</h2>${textPlay(u)}${textHTML(u)}</div>`; contBtn('Passer aux questions'); };
+T.tq = (q, { u, c }) => choice(q, { ask: esc(c.q), cls: 'txt', prompt: textHTML(u), cols: 1, opts: shuffle([c.ok, ...c.bad]).map(x => ({ h: esc(x), ok: x === c.ok })), done: ok => result(ok, { right: esc(c.ok), msg: `${lineJp(u.L[c.n])}${ph(romajiPhrase(exKana(u.L[c.n].a)))} ${esc(u.L[c.n].fr)}` }) });
+T.textfr = (q, { u }) => { q.innerHTML = `<p class="ask">Le texte et sa traduction</p><div class="txt"><h2>${esc(u.title)}</h2>${textPlay(u)}${textHTML(u, true)}</div>`; contBtn('Terminer'); };
+A.text = id => {
+  const u = textById(id); closeSheet();
+  startSession({ line: 'd', steps: [{ t: 'text', u }, ...u.Q.map(c => ({ t: 'tq', u, c })), { t: 'textfr', u }], onEnd: ({ acc }) => {
+    S.best[id] = Math.max(S.best[id] || 0, Math.round(acc * 100)); save();
+    return { title: 'Texte lu en entier !', text: acc === 1 ? 'Tout est compris. Relisez-le à voix haute dans quelques jours.' : 'Relisez-le dans quelques jours : il paraîtra plus court.', bonus: 15, ...suite() };
+  } });
+};
+const vTexts = () => `<div class="uhead l-d"><div><h2>Douze textes à lire</h2><p>Quatre phrases qui se suivent, avec la lecture des kanji au-dessus, puis trois questions.</p></div><p class="ucount"><b>${TEXTS.filter(x => S.best[x.id] !== undefined).length}</b> sur ${TEXTS.length}</p></div><div class="ucards l-d">${TEXTS.map(x => `<button class="ucard ${S.best[x.id] !== undefined ? 'done' : ''}" data-a="text" data-x="${x.id}">${motif(x.motif)}<span><b>${esc(x.title)} ${lvTag(x.lv)}</b><small><span class="kn">${x.kana}</span> ${exPh(x.kana)}</small></span>${S.best[x.id] !== undefined ? `<span class="pill">${S.best[x.id]} %</span>` : ''}</button>`).join('')}</div>`;

@@ -131,7 +131,7 @@ b | いいえ だいじょうぶ です | いいえ、大丈夫です | non, ça
 a | ろっぴゃく はちじゅうえん です | 六百八十円です | ça fait 680 yens
 b | カード で おねがい します | カードでお願いします | par carte, s’il vous plaît
 a | ありがとう ございました | ありがとうございました | merci beaucoup | Au passé, car l’échange est terminé.`],
-  ['D02', 'Au restaurant', 'レストラン', 'bol', 'Vous arrivez à deux, sans réservation, et vous ne connaissez pas la carte.', `
+  ['D02', 'Dîner à deux', 'レストラン', 'bol', 'Vous arrivez à deux, sans réservation, et vous ne connaissez pas la carte.', `
 a | いらっしゃいませ なんめいさま ですか | いらっしゃいませ。何名様ですか | bienvenue, vous êtes combien ?
 b | ふたり です | 二人です | nous sommes deux
 a | こちら へ どうぞ | こちらへどうぞ | par ici, je vous prie
@@ -489,6 +489,6 @@ const KANJI = [
 古 | ancien | コ | ふる(い) | 中古 | ちゅうこ | d’occasion
 高 | haut, cher | コウ | たか(い) | 高校 | こうこう | le lycée
 安 | bon marché, paisible | アン | やす(い) | 安全 | あんぜん | la sécurité`],
-].map(([id, title, kana, motif, scene, t]) => ({ id, line: 'j', title, kana, motif, scene, items: lines(t).map(([c, fr, on, kun, w, wk, wfr], i) => ({ id: `${id}.${i}`, c, fr, on, kun, jp: w, k: wk, wfr, v: wk, r: romajiWord(wk), kj: 1 })) }));
+].map(([id, title, kana, motif, scene, t]) => ({ id, line: 'j', title, kana, motif, scene, items: lines(t).map(([c, fr, on, kun, w, wk, wfr], i) => ({ id: `${id}.${i}`, c, fr, on, kun, jp: w, k: wk, wfr, v: wk, r: wk === 'みずうみ' ? 'mizuumi' : romajiWord(wk), kj: 1 })) }));
 
 const PHRASES = UNITS.flatMap(u => u.items);

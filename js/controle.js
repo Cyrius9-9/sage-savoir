@@ -25,7 +25,7 @@ const doneTag = id => canCheck(id) ? '<span class="pill due">À confirmer</span>
 
 const checkBtn = id => `<button class="btn big" data-a="check" data-x="${id}">${icon('check')}Passer le contrôle</button>`;
 
-// Huit questions mêlées : à chaque tour, un même élément change d'exercice
+// Huit questions mêlées, dont deux à écrire sans aide : à chaque tour, un même élément change d'exercice
 function checkSteps(u) {
   const mix = (L, types) => { const q = shuffle(L); return Array.from({ length: CHECK_N }, (_, i) => [q[i % q.length], types[(i % q.length + Math.floor(i / q.length)) % types.length]]); };
   if (u.kana && 'hk'.includes(u.line)) {
@@ -33,8 +33,8 @@ function checkSteps(u) {
     return mix(u.kana, [fine() ? 'type' : 'read', 'listen', 'trace', 'find']).map(([k, t]) => t !== 'trace' ? { t, k } : STROKES[k] ? { t, k, free: 1 } : { t: 'read', k });
   }
   if (u.line === 'd') return sample(u.items.map((p, i) => ({ t: p.who === 'a' ? 'heard' : 'reply', u, p, i })), CHECK_N).sort((a, b) => a.i - b.i);
-  return mix(u.items, { v: ['pjp', 'plisten', 'order', 'pmean'], m: ['spell', 'plisten', 'pjp', 'pmean'], g: ['hole', 'order', 'hole', 'plisten'], j: ['kword', 'kfind', 'kmean'] }[u.line])
-    .map(([p, t]) => ({ t: t === 'order' && p.tk.length < 3 ? 'pjp' : t, p }));
+  return mix(u.items, { v: ['pwrite', 'plisten', 'order', 'pmean'], m: ['pwrite', 'plisten', 'spell', 'pmean'], g: ['hole', 'order', 'hole', 'plisten'], j: ['pread', 'kfind', 'kmean', 'kword'] }[u.line])
+    .map(([p, t]) => ({ t: (t === 'order' && p.tk.length < 3) || (t === 'pwrite' && !canWrite(p)) ? 'pjp' : t, p }));
 }
 function startCheck(id) {
   const st = stationById(id), u = st || unitById(id); if (!canCheck(id)) return; closeSheet();

@@ -320,6 +320,7 @@ function phon(romaji) {
   return romaji.split(' ').map(word => {
     let w = word.toLowerCase(), tail = []; if (!/[aiueoāīūēō]/.test(w) || /^[A-Z]$/.test(word)) return word;
     for (const [e, t] of P_END) if (w.endsWith(e) && !w.endsWith('t' + e)) { w = w.slice(0, -e.length); tail = t; break; }
+    w = w.replace(/^(te|ke|de)(?=ire$|ito$|iri)|([td]e)(?=i(ru|ta|nai|nakatta|te|reba|tara)$)/, '$&|'); if (tail[0] === 'mass' || tail[0] === 'mash') w = w.replace(/([td]e)i$/, '$1|i'); // te + iru : deux sons, pas un son long
     w = w.replace(/ei/g, 'ē').replace(/ii/g, 'ī'); const out = [];
     for (const m of w.matchAll(/(n)(?![yaiueoāīūēō])|([kstpdg])(?=\2|ch)|([kgnhmrbp]y|sh|ch|ts|[kgsztdnhbpmyrwfj])?([aiueoāīūēō])/g)) {
       const coda = m[1] ? (/^[bpm]/.test(w.slice(m.index + 1)) ? 'mm' : 'nn') : m[2];

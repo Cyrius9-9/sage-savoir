@@ -64,6 +64,10 @@ function note(step, ok, x, bad) {
   if (x) mixUp(step.k, x);
 }
 
+// Un élément ne devient « solide » (niveau 4) qu'en le produisant : le reconnaître parmi des réponses ne suffit plus à partir du niveau 3
+const MAKE = ['pwrite', 'pread', 'speak', 'spell', 'order', 'trace', 'kwrite'];
+const tooEasy = ({ t, p }) => !!p && S.ph[p.id]?.l >= 3 && (p.kj || canWrite(p)) && !MAKE.includes(t);
+
 // Résultat d'une étape. msg : la bonne réponse ; memo : l'aide affichée après une erreur ; x : le kana répondu à la place ;
 // right : la bonne réponse à mettre en face de la vôtre ; bad : les paires ratées.
 // Une erreur se corrige avant d'avancer : sifflet, comparaison, puis la même question. Après trois échecs, on laisse passer.
@@ -73,7 +77,7 @@ function result(ok, { msg = '', memo = '', k, ph, voice, slow, x, right, bad } =
   if (!step.redo && !fails) {
     const was = ph && S.ph[ph]?.l;
     for (const x of [].concat(k || [])) if (KANA[x]) { const l = lvl(x); record(S.kana, x, ok); if (lvl(x) > l) ses.up.add(x); }
-    if (ph && !(ok && ses.hint)) { record(S.ph, ph, ok); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
+    if (ph && !(ok && (ses.hint || tooEasy(step)))) { record(S.ph, ph, ok); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
     ok ? ses.ok++ : ses.ko++; ses.row = ok ? 0 : ses.row + 1;
   }
   if (!fails && !(ok && ses.hint)) note(step, ok, x, bad);
@@ -187,7 +191,7 @@ const T = {
   },
   build(q, { w }) {
     const u = splitKana(w.k), extra = sample(Object.values(KANA).filter(x => x.s === w.s && !u.includes(x.k) && S.kana[x.k] && x.k.length === 1).map(x => x.k), u.length < 4 ? 3 : 2);
-    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(w.fr)}</b><span class="sub">${w.r} ${ph(w.r)} ${sayBtn(w.v)}</span>`, parts: u, extra, done: ok => result(ok, { k: u.filter(x => KANA[x]), voice: w.v, slow: true, msg: `<span class="kn">${w.k}</span> ${w.r} ${ph(w.r)}${w.hint ? ` · ${esc(w.hint)}` : ''}` }) });
+    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(w.fr)}</b><span class="sub">${S.cfg.romaji !== 'off' || !hasVoice() ? `${w.r} ${ph(w.r)}` : ''} ${sayBtn(w.v)}</span>`, parts: u, extra, done: ok => result(ok, { k: u.filter(x => KANA[x]), voice: w.v, slow: true, msg: `<span class="kn">${w.k}</span> ${w.r} ${ph(w.r)}${w.hint ? ` · ${esc(w.hint)}` : ''}` }) });
   },
   wread(q, { w }) {
     const u = splitKana(w.k), alts = new Set([w.r]); let guard = 0; // variantes : on change un seul kana
@@ -228,7 +232,7 @@ const sameOrder = (got, want) => { const a = blocks(got), b = blocks(want); retu
 const phraseHTML = p => p.tk.map(t => `<span>${t}</span>`).join(' ');
 // Phrase d'exemple annotée : {kanji|lecture}, mots séparés par des espaces
 const exRuby = a => a.split(' ').map(t => `<span>${t.replace(/\{([^|}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>')}</span>`).join(' ');
-const exKana = a => a.replace(/\{[^|}]+\|([^}]+)\}/g, '$1');
+const exKana = a => a.replace(/\{[^|}]+\|([^}]+)\}/g, '$1').replace(/[、。！？]/g, '');
 const exText = a => a.replace(/\{([^|}]+)\|[^}]+\}/g, '$1').replace(/ /g, '');
 const exBox = p => p.ex ? `<div class="exs"><p class="ask">En situation</p><p class="kn ex-j" lang="ja">${exRuby(p.ex[0])}</p>${ph(romajiPhrase(exKana(p.ex[0])))}<p class="ex-f">${esc(p.ex[1])} ${sayBtn(exText(p.ex[0]))}</p></div>` : '';
 
