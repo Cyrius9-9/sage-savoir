@@ -1,4 +1,5 @@
 // L’arcade : sept jeux de kana et deux jeux de voyage.
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches; // l'appareil demande moins de mouvement : les jeux ralentissent
 const GAMES = [
   { id: 'kaiten', title: 'Kaiten sushi', jp: 'かいてんずし', desc: 'Attrapez l’assiette demandée avant qu’elle ne file. Le tapis accélère.', trains: 'Reconnaître vite', unit: 'pts' },
   { id: 'express', title: 'Tōkyō express', jp: 'とっきゅう', desc: '60 secondes : chaque kana lu fait avancer le train. Irez-vous jusqu’à Fukuoka ?', trains: 'Lire sans réfléchir', unit: 'km' },
@@ -50,7 +51,7 @@ const PLAY = {
   /* ---------- Kaiten sushi ---------- */
   kaiten() {
     const pool = gamePool(), g = openGame('kaiten', `<div class="order"><div class="order-pon">${pon('ok')}</div><div class="bubble"><small>Un client demande</small><b id="want"></b></div></div><div class="belt" id="belt"></div><p class="tip">Touchez la bonne assiette.${fine() ? ' Espace pour réécouter.' : ''}</p>`), belt = $('#belt', g);
-    let lives = 3, score = 0, combo = 0, speed = 62, target, plates = [], raf, t0 = 0, n = 0, since = 0, dead = false;
+    let lives = 3, score = 0, combo = 0, speed = still ? 34 : 62, target, plates = [], raf, t0 = 0, n = 0, since = 0, dead = false;
     const gap = () => Math.max(112, Math.min(150, belt.clientWidth / 3.4));
     const stats = () => { $('#gs').innerHTML = `<b>${score}</b>${hearts(lives)}`; };
     const spawn = x => {
@@ -63,7 +64,7 @@ const PLAY = {
     const lose = () => { lives--; combo = 0; sfx.ko(); buzz(60); belt.classList.remove('shake'); void belt.offsetWidth; belt.classList.add('shake'); stats(); if (lives <= 0) { dead = true; setTimeout(() => belt.isConnected && endGame('kaiten', score, { xp: score / 8, text: score > 250 ? 'Le chef vous offre le dessert.' : 'Le tapis a gagné cette fois. Les kana ratés reviendront plus souvent.' }), 700); } };
     const grab = p => {
       if (p.gone || dead) return;
-      if (KANA[p.k].r === KANA[target].r && (S.pool.s === 'b' || p.k === target)) { p.gone = true; p.el.classList.add('eaten'); combo++; score += 10 + Math.min(combo, 10); speed = Math.min(230, speed * 1.035); record(S.kana, p.k, true); sfx.ok(); buzz(10); setTimeout(() => p.el.remove(), 350); stats(); ask(); }
+      if (KANA[p.k].r === KANA[target].r && (S.pool.s === 'b' || p.k === target)) { p.gone = true; p.el.classList.add('eaten'); combo++; score += 10 + Math.min(combo, 10); speed = Math.min(still ? 90 : 230, speed * 1.035); record(S.kana, p.k, true); sfx.ok(); buzz(10); setTimeout(() => p.el.remove(), 350); stats(); ask(); }
       else { p.gone = true; p.el.classList.add('no'); $('span', p.el).textContent = label(p.k); $('span', p.el).className = 'kn small'; record(S.kana, target, false); lose(); }
     };
     const loop = t => {

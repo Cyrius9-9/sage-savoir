@@ -25,7 +25,8 @@ function trains() {
   const err = e && r('!', 'Vos erreurs', `${plural(e, 'erreur')} à corriger`, '4 min', 'errs', '', 'Les reprendre maintenant évite de buter dessus plus loin.');
   const chq = chk.length && r('C', 'Contrôle', plural(chk.length, 'tampon à confirmer', 'tampons à confirmer'), '2 min', 'check', chk[0].id, 'Huit questions pour rendre un tampon définitif.');
   const u = nextLesson(), les = u && lessonTrain(u, Object.keys(S.done).length ? 'Vous êtes à jour : place à la suite.' : 'Tout commence ici : cinq signes et leur son.');
-  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, les, rev, err].filter(Boolean);
+  const d = hasVoice() && DIALOGUES.find(x => S.done[x.id] && !S.done[x.id].ear && S.done[x.id].d < today()), ear = d && r('É', 'À l’oreille', `${esc(d.title)}, sans texte`, '3 min', 'ear', d.id, 'Vous connaissez cette scène : la comprenez-vous sans la lire ?');
+  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, les, ear, rev, err].filter(Boolean);
   const more = [...first.slice(1), ...'hkvmgdj'.split('').map(nextOf).filter(x => x && x !== u).map(x => lessonTrain(x))];
   return [first[0] || more[0], [...new Set(more)].filter(t => t !== first[0])];
 }
@@ -113,3 +114,42 @@ function vMedals() {
   const got = MEDALS.filter(m => S.med[m[0]]), left = MEDALS.filter(m => !S.med[m[0]]).sort((a, b) => b[5]() / b[4] - a[5]() / a[4]);
   return `<section class="meds-s"><h2>Médailles <small>${got.length} sur ${MEDALS.length}</small></h2><p class="sub">Un jour de repos par semaine ne casse pas votre série.</p><ul class="meds">${[...got, ...left.slice(0, 3)].map(medal).join('')}</ul>${left.length > 3 ? `<details><summary>Voir les ${left.length - 3} autres</summary><ul class="meds">${left.slice(3).map(medal).join('')}</ul></details>` : ''}</section>`;
 }
+
+// À la fin d'une leçon : le même départ conseillé que sur l'accueil, ou rester sur la ligne qu'on suivait
+function suite(same) {
+  const t = trains()[0], stay = same && [same.city ? 'station-go' : 'unit-go', same.id];
+  return t ? { next: [t.go, t.x, `Suite : ${t.dest.replace(/ <.*/, '')}`], alt: stay && t.x !== same.id ? stay : undefined } : {};
+}
+
+/* ---------- Test de départ : ne pas réapprendre ce qu'on sait déjà ---------- */
+// Deux questions par gare, arrêt après quatre erreurs. Une gare sans faute est validée, et ses kana reviennent vite en révision.
+const placeCard = l => STATIONS.filter(s => s.line === l && S.done[s.id]).length < 3 && (l === 'h' || S.done.H10) ? `<button class="wide-card w1 full" data-a="place" data-x="${l}">${motif('train')}<span><b>Vous lisez déjà des ${l === 'h' ? 'hiragana' : 'katakana'} ?</b>Un test de trois minutes vous évite les leçons que vous connaissez.</span></button>` : '';
+A.place = line => {
+  const L = STATIONS.filter(s => s.line === line && s.kana.length), name = line === 'h' ? 'hiragana' : 'katakana';
+  startSession({ line, test: true, stop: 4, steps: L.flatMap(s => sample(s.kana, 2).map((k, i) => ({ t: i ? 'find' : 'read', k, st: s.id }))), onEnd: ({ s }) => {
+    const won = L.filter(x => { const q = s.steps.filter(y => y.st === x.id); return q.length === 2 && q.every(y => !s.errs.has('k:' + y.k)); }), fresh = won.filter(x => !S.done[x.id]);
+    fresh.forEach((x, i) => { stampDone(x.id, 1); S.done[x.id].c += i >> 1; });
+    fresh.flatMap(x => x.kana).forEach((k, i) => { if ((S.kana[k]?.l ?? 0) < 2) S.kana[k] = { ok: 0, ko: 0, ...S.kana[k], l: 2, d: today() + 2 + i % 10, up: today() }; });
+    const more = suite();
+    return { bonus: fresh.length * 5, title: won.length ? `${plural(won.length, 'gare validée', 'gares validées')} !` : 'On part du début', text: won.length ? `${won.length === L.length ? `Vous lisez tous les ${name}, bravo.` : `Vous reprenez là où vos ${name} hésitent.`} Un contrôle confirmera ces tampons dans quelques jours.` : 'C’est le meilleur endroit pour commencer : cinq signes par leçon.', ...(line === 'h' && won.length >= 12 && !S.done.K01 ? { next: ['place', 'k', 'Tester les katakana'] } : more) };
+  } });
+};
+
+/* ---------- À l'oreille : une scène entière, sans texte ---------- */
+const words = s => s.toLowerCase().match(/[a-zà-ÿœ]{5,}|\d+/g) || [];
+const clash = (x, y) => near(x, y) || words(x.fr).some(w => words(y.fr).includes(w));
+const LINES_D = () => DIALOGUES.flatMap(d => d.items).filter(x => x.fr.length >= 10);
+const earLines = u => u.items.filter(p => p.fr.length >= 10);
+const earFoils = (u, p) => { const out = []; for (const x of shuffle(LINES_D())) if (![...u.items, ...out].some(y => clash(x, y)) && out.push(x) === 2) break; return out; };
+const earBtn = u => hasVoice() ? `<button class="btn ghost" data-a="ear" data-x="${u.id}">${icon('sound')}À l’oreille${S.done[u.id].ear ? ' : réussi' : ''}</button>` : '';
+const earPlay = (u, t, c) => `<button class="btn ${c}" data-a="ear-play" data-x="${u.id}">${icon('sound')}${t}</button>`;
+A['ear-play'] = id => sayAll(unitById(id).items, () => {});
+T.ear = (q, { u }) => { q.innerHTML = `<p class="ask">À l’oreille</p><div class="scn">${pon('ok')}<h2>${esc(u.title)}</h2><p>Écoutez toute la scène, sans texte. Inutile de tout comprendre : attrapez les mots que vous connaissez.</p>${earPlay(u, 'Écouter la scène', 'ghost')}</div>`; contBtn('Passer aux questions'); };
+T.earq = (q, { u, p }) => choice(q, { ask: 'Qu’avez-vous entendu ?', prompt: earPlay(u, 'Réécouter la scène', 'ghost'), cols: 1, opts: shuffle([p, ...earFoils(u, p)]).map(x => ({ h: esc(x.fr), ok: x === p })), done: ok => { synth.cancel(); result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}` }); } });
+A.ear = id => {
+  const u = unitById(id); closeSheet();
+  startSession({ line: 'd', steps: [{ t: 'ear', u }, ...shuffle(earLines(u)).slice(0, 5).map(p => ({ t: 'earq', u, p })), { t: 'whole', u }], onEnd: ({ acc }) => {
+    const good = acc >= 0.6; if (good && S.done[id]) { S.done[id].ear = today(); save(); }
+    return { title: good ? 'Compris à l’oreille !' : 'L’oreille se fait', text: good ? 'Vous avez suivi une vraie conversation, sans une ligne de texte.' : 'Réécoutez la scène demain : chaque écoute en éclaire un peu plus.', bonus: 15, ...suite() };
+  } });
+};

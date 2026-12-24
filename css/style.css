@@ -365,3 +365,6 @@ h2 .lvt { font-size: 13px; vertical-align: 4px; margin-left: 4px; }
 .ending .end-btns .btn { flex: 1 1 40%; margin: 0; } .ending .end-btns .btn.big { flex-basis: 100%; }
 .st-top .rail svg { filter: drop-shadow(0 0 1px var(--mute)); }
 @media (max-width: 350px) { .brand .name b { font-size: 13px; letter-spacing: -.04em; } .top #chips { gap: 5px; } .top .chipx { padding: 0 9px; } }
+.scn { display: grid; justify-items: center; gap: 14px; text-align: center; margin: auto; } .scn .pon { width: 130px; } .scn p { max-width: 34ch; }
+.home .wide-card.full { margin: 0; grid-column: 1 / -1; } .abc-link > .kn { flex: none; }
+.wide-card.full + .paths, .wide-card.full + .wide-card.full { margin-top: 12px; }

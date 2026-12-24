@@ -38,7 +38,7 @@ function mountStep() {
   if (slow) q.insertAdjacentHTML('afterbegin', `<p class="caution">${slow}</p>`);
   if (!q.contains(document.activeElement)) q.focus({ preventScroll: true }); // le clavier et le lecteur d'écran suivent la question
 }
-function next() { if (!ses) return; ses.i++; ses.fix = 0; ses.trap = null; mountStep(); }
+function next() { if (!ses) return; if (ses.stop && ses.errs.size >= ses.stop) ses.steps.length = ses.i + 1; ses.i++; ses.fix = 0; ses.trap = null; mountStep(); }
 // Après une erreur : la même question revient, sans la solution. Au micro, on répète alors le modèle
 A.fix = () => { if (!ses?.fix || !ses.locked) return; const s = ses.steps[ses.i]; if (s.t === 'speak' && micOK()) s.mode = 'repeat'; mountStep(); };
 A.next = next;
@@ -273,7 +273,8 @@ function finish() {
   ${hard ? '<p class="caution">Cette séance a résisté. Reprenez vos erreurs avant d’avancer : la suite sera plus facile.</p>' : ''}${medalsWon(won)}
   <div class="nums"><div><b>${Math.round(acc * 100)} %</b>justes du premier coup</div>${s.up.size ? `<div><b>${s.up.size}</b>${s.up.size > 1 ? 'éléments' : 'élément'} en progrès</div>` : ''}<div><b>+${xp}</b>points</div><div><b>${mins} min</b>de trajet</div></div>
   ${s.errs.size ? `<div class="missed"><p>${s.test ? 'À revoir' : 'Corrigé aujourd’hui, à confirmer un autre jour'} :</p>${errHTML([...s.errs.keys()], 'kana', 6)}<button class="link" data-a="errs-open">Ouvrir le carnet d’erreurs${icon('next')}</button></div>` : ''}
-  <div class="end-btns">${hard ? '<button class="btn big" data-a="errs">Reprendre mes erreurs</button>' : ''}${r.next ? `<button class="btn ${hard ? 'ghost' : 'big'}" data-a="${r.next[0]}" data-x="${r.next[1]}">${r.next[2]}</button>` : ''}<button class="btn ghost" data-a="quit">Revenir</button></div></div>`, 'ending');
+  <div class="end-btns">${hard ? '<button class="btn big" data-a="errs">Reprendre mes erreurs</button>' : ''}${r.next ? `<button class="btn ${hard ? 'ghost' : 'big'}" data-a="${r.next[0]}" data-x="${r.next[1]}">${r.next[2]}</button>` : ''}${r.alt && !hard ? `<button class="btn ghost" data-a="${r.alt[0]}" data-x="${r.alt[1]}">Rester sur cette ligne</button>` : ''}<button class="btn ghost" data-a="quit">Revenir</button></div></div>`, 'ending');
+  navigator.storage?.persist?.().catch(() => {}); // demande au navigateur de ne pas effacer la progression
   if (r.stamp) setTimeout(() => { sfx.stamp(); buzz(40); }, 620);
 }
 
@@ -312,7 +313,7 @@ function endStation(st, test, again) {
     const first = stampDone(st.id, acc, test && !again);
     if (test) st.kana.forEach(k => { const e = S.kana[k]; if (!e || e.l < 2) S.kana[k] = { ok: 0, ko: 0, ...e, l: 2, d: today() + 2, up: today() }; });
     const nx = nextStation(st.line);
-    return { stamp: st, title: stampTitle(st.id, st.city, first), text: esc(st.fact), note: stampNote(st.id), bonus: first ? 30 : 10, next: nx && nx !== st ? ['station-go', nx.id, `Prochain arrêt : ${esc(nx.city)}`] : undefined };
+    return { stamp: st, title: stampTitle(st.id, st.city, first), text: esc(st.fact), note: stampNote(st.id), bonus: first ? 30 : 10, ...suite(nx !== st && nx) };
   };
 }
 function startStation(id) { const st = stationById(id); closeSheet(); startSession({ line: st.line, steps: [...warmUp(st), ...stationSteps(st)], onEnd: endStation(st) }); }

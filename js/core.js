@@ -33,7 +33,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- Sauvegarde ---------- */
 const KEY = 'sage-savoir.v1';
 const BLANK = {
-  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, med: {}, tried: {}, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0,
+  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, med: {}, tried: {}, cop: 0, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0,
   pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', goal: 60, speed: 0.9, voice: '', mic: true },
 };
 // Première ouverture du carnet d'erreurs : on y range ce qui est déjà fragile

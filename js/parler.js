@@ -113,7 +113,7 @@ function startUnit(id) {
   startSession({ line: u.line, steps: [...warmUp(u), ...plan.steps], onEnd: ({ acc }) => {
     if (plan.left) return { title: `${plan.n} !`, text: `Encore ${plan.left} dans « ${esc(u.title)} » avant le tampon.`, next: ['unit-go', id, 'Continuer'] };
     const L = LINES[u.line], first = stampDone(id, acc), nx = L[L.indexOf(u) + 1];
-    return { stamp: u, title: stampTitle(id, u.title, first), text: OUTRO[u.line], note: stampNote(id), bonus: first ? 30 : 10, next: nx ? ['unit-go', nx.id, `Suite : ${esc(nx.title)}`] : undefined };
+    return { stamp: u, title: stampTitle(id, u.title, first), text: OUTRO[u.line], note: stampNote(id), bonus: first ? 30 : 10, ...suite(nx) };
   } });
 }
 A['unit-go'] = startUnit;
@@ -128,7 +128,7 @@ A.unit = id => {
     j: () => `<p class="lead">${esc(u.scene)}</p><div class="kgrid kjs">${u.items.map(p => `<button class="ktile lv${Math.max(-1, S.ph[p.id]?.l ?? -1)}" data-a="kj" data-x="${p.id}"><span class="kn">${p.c}</span><small>${esc(p.fr.split(',')[0])}</small></button>`).join('')}</div>`,
   }[u.line]?.() ?? plist(u);
   const go = d ? 'Refaire le trajet' : lots && n ? 'Continuer' : u.line === 'd' ? 'Jouer la scène' : 'Monter à bord';
-  openSheet(`<div class="sh-st l-${u.line}"><div class="sh-top">${stampSVG(u, !!d)}<div><h2>${esc(u.title)} ${lvTag(u.lv)}</h2><p><span class="kn">${u.kana}</span> ${exPh(u.kana)}</p>${d ? stars(d.stars) + stampState(id) : lots && n ? `<p class="sub">${n} sur ${u.items.length} déjà vus</p>` : ''}</div></div>${body}<div class="sh-btns sticky">${canCheck(id) ? checkBtn(id) : ''}<button class="btn ${canCheck(id) ? 'ghost' : 'big'}" data-a="unit-go" data-x="${id}">${icon('play')}${go}</button></div></div>`);
+  openSheet(`<div class="sh-st l-${u.line}"><div class="sh-top">${stampSVG(u, !!d)}<div><h2>${esc(u.title)} ${lvTag(u.lv)}</h2><p><span class="kn">${u.kana}</span> ${exPh(u.kana)}</p>${d ? stars(d.stars) + stampState(id) : lots && n ? `<p class="sub">${n} sur ${u.items.length} déjà vus</p>` : ''}</div></div>${body}<div class="sh-btns sticky">${canCheck(id) ? checkBtn(id) : ''}${d && u.line === 'd' ? earBtn(u) : ''}<button class="btn ${canCheck(id) ? 'ghost' : 'big'}" data-a="unit-go" data-x="${id}">${icon('play')}${go}</button></div></div>`);
 };
 const plist = u => `<ul class="plist">${u.items.map(p => `<li><div><span class="kn">${phraseHTML(p)}</span><small>${p.r}</small>${ph(p.r)}</div><span>${esc(p.fr)}</span>${sayBtn(p.v)}</li>`).join('')}</ul>`;
 A.kj = id => { const p = ITEM.get(id); openSheet(`<div class="sh-st l-j">${kjCard(p)}<div class="sh-btns"><button class="btn ghost" data-a="unit" data-x="${id.split('.')[0]}">Revenir à la liste</button></div></div>`); say(p.v); };

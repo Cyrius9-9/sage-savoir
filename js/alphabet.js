@@ -76,7 +76,7 @@ Object.assign(PLAY, {
       if (locked || over) return; locked = true; clearTimeout(to); const w = want(), ok = i === w, b = $$('.voie', g); record(S.kana, k, ok); save(); say(k);
       const top = wg.offsetTop / wg.parentElement.clientHeight * 100 + '%'; anim.cancel(); anim = wg.animate([{ left: '50%', top }, { left: '50%', top: '34%', offset: 0.3 }, { left: X[w] + '%', top: '84%', transform: 'scale(.72)' }], { duration: 480, fill: 'forwards', easing: 'ease-in' });
       b[w].classList.add('yes');
-      if (ok) { n++; T = Math.max(1.9, T * 0.94); sfx.ok(); buzz(10); } else { lives--; if (i >= 0) b[i].classList.add('no'); sfx.ko(); buzz(60); }
+      if (ok) { n++; T = Math.max(still ? 4 : 1.9, T * 0.94); sfx.ok(); buzz(10); } else { lives--; if (i >= 0) b[i].classList.add('no'); sfx.ko(); buzz(60); }
       tip.innerHTML = `<span class="kn">${k}</span> ${ph(KANA[k].r)} voie « ${VOWELS[w]} »`; stats(); await wait(ok ? 750 : 1900); if (!g.isConnected || over) return;
       if (!lives) { over = true; return endGame('tri', n, { xp: n * 1.3, text: n >= 25 ? 'Pas un retard sur la ligne. Le chef de gare vous salue.' : 'La voyelle est le dernier son du signe. Dites-le à voix haute avant de choisir.' }); } run();
     };
