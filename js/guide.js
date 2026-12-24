@@ -1,0 +1,115 @@
+// Le guide : quel train prendre maintenant, l'échauffement, les pauses quand ça coince, et les médailles.
+
+/* ---------- Le prochain train ---------- */
+// Une seule leçon conseillée, toutes lignes confondues : d'abord le niveau le plus bas, puis la ligne la moins avancée.
+// Les hiragana passent devant ; chaque ligne s'ouvre quand ses bases sont là. Rien n'est verrouillé : on ne fait que conseiller.
+const PATH = { h: { w: 0.3, on: () => true }, v: { w: 0.8, on: h => h >= 5 }, k: { w: 0.6, on: h => h >= 12 }, m: { w: 1, on: h => h >= 10 }, g: { w: 0.8, on: h => h >= 15 }, d: { w: 1, on: h => h >= 15 }, j: { w: 1, on: (h, k) => h >= 15 && k >= 10 } };
+const lineOf = l => 'hk'.includes(l) ? STATIONS.filter(s => s.line === l) : LINES[l];
+const nextOf = l => lineOf(l).find(u => !S.done[u.id]);
+function nextLesson() {
+  const n = l => lineOf(l).filter(u => S.done[u.id]).length, h = n('h'), k = n('k');
+  return Object.entries(PATH).filter(([, p]) => p.on(h, k)).map(([l, p]) => { const u = nextOf(l); if (!u) return null; const lv = u.lv || 1, same = lineOf(l).filter(x => (x.lv || 1) === lv); return { u, s: lv * 10 + same.filter(x => S.done[x.id]).length / same.length * p.w }; })
+    .filter(Boolean).sort((a, b) => a.s - b.s)[0]?.u;
+}
+const LINE_NAME = { h: 'Hiragana', k: 'Katakana', v: 'Voyage', m: 'Mots', d: 'Dialogue', g: 'Grammaire', j: 'Kanji' };
+const errsNow = () => errIds().filter(id => S.err[id].u !== today());
+function lessonTrain(u, why) {
+  const st = !!u.city, some = st ? 0 : seenIn(u);
+  return { b: badge(u.id, u.line), dest: `${esc(u.city || u.title)} ${lvTag(u.lv)}`, info: st ? '5 min' : '6 min', act: st ? 'station' : 'unit', go: st ? 'station-go' : 'unit-go', x: u.id, why,
+    sub: st ? (u.kana.length ? `<span class="kn">${u.kana.slice(0, 5).join(' ')}</span> ${phRow(u.kana.slice(0, 5))}` : 'Petit っ et sons longs') : some ? `${LINE_NAME[u.line]} · ${some} vus sur ${u.items.length}` : `${LINE_NAME[u.line]} · <span class="kn">${u.kana}</span> ${exPh(u.kana)}` };
+}
+// Tout ce qui peut partir, dans l'ordre conseillé : ce qu'on est en train d'oublier passe avant la nouveauté
+function trains() {
+  const due = dueKana().length + duePh().length, e = errsNow().length, chk = toCheck(), r = (b, dest, sub, info, act, x, why) => ({ b: `<span class="badge l-r"><b>${b}</b></span>`, dest, sub, info, act, go: act, x, why });
+  const rev = due && r('R', 'Révisions', `${due} à revoir aujourd’hui`, '5 min', 'review', '', 'C’est le moment : encore un peu et vous les oublieriez.');
+  const err = e && r('!', 'Vos erreurs', `${plural(e, 'erreur')} à corriger`, '4 min', 'errs', '', 'Les reprendre maintenant évite de buter dessus plus loin.');
+  const chq = chk.length && r('C', 'Contrôle', plural(chk.length, 'tampon à confirmer', 'tampons à confirmer'), '2 min', 'check', chk[0].id, 'Huit questions pour rendre un tampon définitif.');
+  const u = nextLesson(), les = u && lessonTrain(u, Object.keys(S.done).length ? 'Vous êtes à jour : place à la suite.' : 'Tout commence ici : cinq signes et leur son.');
+  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, les, rev, err].filter(Boolean);
+  const more = [...first.slice(1), ...'hkvmgdj'.split('').map(nextOf).filter(x => x && x !== u).map(x => lessonTrain(x))];
+  return [first[0] || more[0], [...new Set(more)].filter(t => t !== first[0])];
+}
+const trainRow = t => `<button class="dep" data-a="${t.act}" data-x="${t.x}">${t.b}<span class="dep-d"><b>${t.dest}</b><small>${t.sub}</small></span><span class="dep-i">${t.info}</span></button>`;
+const trainMain = t => `<div class="dep-main">${t.b}<div class="dep-d"><b>${t.dest}</b><small>${t.sub}</small>${t.why ? `<p>${t.why}</p>` : ''}</div><button class="btn big" data-a="${t.go}" data-x="${t.x}">${icon('play')}Partir <small>${t.info}</small></button></div>`;
+
+/* ---------- Anticiper les blocages ---------- */
+// L'échauffement : avant une leçon, trois erreurs de la même ligne, avec un autre exercice. Il ne compte pas dans la note
+function warmUp(u) {
+  const mine = id => id[0] === 'k' ? KANA[id.slice(2)].s === u.line : id[0] === 'p' && id.slice(2).split('.')[0] !== u.id && unitById(id.slice(2).split('.')[0])?.line === u.line;
+  return errsNow().filter(mine).sort((a, b) => S.err[b].n - S.err[a].n).slice(0, 3).map(id => drillsFor({ id })[0]).filter(Boolean).map(s => ({ ...s, redo: 1, warm: 1 }));
+}
+// Avant une question déjà ratée plusieurs fois, un mot pour ralentir, sans donner la réponse
+function caution(step) {
+  if (!ses || ses.test || ses.fix || step.redo || !/^(read|find|listen|type|p|h|k(mean|word|find)|spell|w|build)/.test(step.t) || step.t === 'pairs' || step.t === 'pcard') return '';
+  const id = idOf(step), e = S.err[id]; if (!e || e.d === today() && e.n < 2) return '';
+  const mix = id[0] === 'k' && mixList().find(m => m.includes(step.k));
+  return mix ? `Prenez votre temps : <span class="kn">${mix[0]}</span> et <span class="kn">${mix[1]}</span> se confondent vite.` : e.n >= 2 ? `Déjà ratée ${e.n} fois : prenez votre temps.` : '';
+}
+// Trois fautes d'affilée : on s'arrête une minute sur ce qui coince, une fois par séance
+T.breath = (q, { E }) => {
+  q.innerHTML = `<div class="rule quai"><p class="ask">On souffle</p>${pon('ok')}<h2>Trois erreurs d’affilée, cela arrive</h2><p class="lead">Regardez et écoutez encore ces éléments, sans vous presser. La suite sera plus facile.</p>${errHTML(E.map(e => e.id))}</div>`;
+  contBtn('On repart');
+};
+
+/* ---------- Réviser de plus en plus difficile ---------- */
+// Reconnaître, puis retrouver, puis produire sans aide : l'exercice suit le niveau atteint par l'élément
+const canWrite = p => !p.kj && !(p.hole >= 0) && /^[ぁ-ヿ ]+$/.test(p.k) && p.k.replace(/ /g, '').length <= 14;
+function reviewStep(p, i) {
+  const l = S.ph[p.id]?.l || 0, t = L => ({ t: L[i % L.length], p }), long = p.tk?.length >= 3;
+  if (p.kj) return t(l <= 1 ? ['kmean', 'kfind'] : l <= 3 ? ['kword', 'kfind', 'kmean'] : ['pread', 'kword']);
+  if (p.hole >= 0) return t(l >= 3 && p.tk.length >= 4 ? ['order', 'hole'] : ['hole']);
+  if (l <= 1) return t(['pmean', 'plisten']);
+  const n = splitKana(p.k).length, mid = ['pjp', ...(long ? ['order'] : []), ...(p.id[0] === 'M' && !p.k.includes(' ') && n > 1 && n < 9 ? ['spell'] : [])];
+  if (l <= 3) return t(mid);
+  if (long && i % 2 && micOK()) return { t: 'speak', p, mode: 'recall' };
+  return canWrite(p) ? { t: 'pwrite', p } : t(mid);
+}
+const kanaRead = (v, p) => plain(v) === plain(p.r) || toHira(v.replace(/\s/g, '')) === toHira(p.k.replace(/ /g, ''));
+const start = p => { const u = splitKana(p.k.replace(/ /g, '')); return `<span class="kn">${u[0]}</span> ${phJa(u[0])} … en ${plural(u.length, 'kana', 'kana')}`; };
+Object.assign(T, {
+  // Du français au japonais, sans choix proposé. Un autre mot déjà vu, de même sens, est accepté aussi
+  pwrite(q, { p }) {
+    const same = [p, ...ALL_ITEMS.filter(x => x !== p && !x.kj && S.ph[x.id] && near(x, p))];
+    typed(q, { ask: 'Écrivez-le en japonais, en lettres latines', prompt: `<b class="mean">${esc(p.fr)}</b>`, good: v => same.some(x => kanaRead(v, x)), max: 60, hint: start(p), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${p.r} ${ph(p.r)}`, memo: p.note && tx(p.note) }) });
+  },
+  pread(q, { p }) {
+    typed(q, { ask: 'Lisez ce mot, écrivez-le en lettres latines', prompt: `<span class="kn word">${p.jp}</span><span class="sub">${esc(p.wfr || p.fr)}</span>`, good: v => kanaRead(v, p), max: 40, hint: start(p), done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, msg: kjSay(p) }) });
+  },
+});
+
+/* ---------- Les médailles ---------- */
+const nDone = l => Object.keys(S.done).filter(id => !l || (stationById(id) || unitById(id))?.line === l).length;
+const nSolid = kj => ALL_ITEMS.filter(p => !!p.kj === kj && S.ph[p.id]?.l >= 4).length;
+const nSealed = () => Object.keys(S.done).filter(sealed).length;
+const A1 = [...STATIONS, ...ALL_UNITS.filter(u => u.lv === 1)];
+// [repère, dessin, nom, ce qu'il faut faire, combien, où on en est]
+const MEDALS = [
+  ['s1', 'torii', 'Premier tampon', 'Terminer une leçon', 1, () => nDone()],
+  ['s10', 'train', 'Dix arrêts', 'Obtenir dix tampons', 10, () => nDone()],
+  ['s50', 'boussole', 'Cinquante arrêts', 'Obtenir cinquante tampons', 50, () => nDone()],
+  ['s200', 'carte', 'Grand voyageur', 'Obtenir deux cents tampons', 200, () => nDone()],
+  ['h', 'pingouin', 'Terminus Hiragana', 'Finir la ligne Hiragana', 15, () => nDone('h')],
+  ['k', 'bateau', 'Terminus Katakana', 'Finir la ligne Katakana', 15, () => nDone('k')],
+  ['v', 'sac', 'Prêt à partir', 'Finir la ligne Voyage', UNITS.length, () => nDone('v')],
+  ['a1', 'fuji', 'Sommet A1', 'Obtenir tous les tampons A1', A1.length, () => A1.filter(u => S.done[u.id]).length],
+  ['c5', 'sakura', 'Mémoire sûre', 'Rendre cinq tampons définitifs', 5, nSealed],
+  ['c30', 'chateau', 'Mémoire de pierre', 'Rendre trente tampons définitifs', 30, nSealed],
+  ['e10', 'citrouille', 'Persévérance', 'Sortir dix erreurs du carnet', 10, () => S.fixed],
+  ['e100', 'volcan', 'Rien ne résiste', 'Sortir cent erreurs du carnet', 100, () => S.fixed],
+  ['j3', 'lanterne', 'Trois jours', 'Venir trois jours de suite', 3, streak],
+  ['j7', 'horloge', 'Une semaine', 'Venir sept jours de suite', 7, streak],
+  ['j30', 'tour', 'Un mois', 'Venir trente jours de suite', 30, streak],
+  ['m50', 'etoile', 'Cinquante mots', 'Rendre solides 50 mots ou phrases', 50, () => nSolid(false)],
+  ['m300', 'tokyo', 'Trois cents mots', 'Rendre solides 300 mots ou phrases', 300, () => nSolid(false)],
+  ['m1000', 'montagne', 'Mille mots', 'Rendre solides 1 000 mots ou phrases', 1000, () => nSolid(false)],
+  ['kj20', 'bouddha', 'Vingt kanji', 'Rendre solides vingt kanji', 20, () => nSolid(true)],
+  ['kj200', 'cerf', 'Deux cents kanji', 'Rendre solides deux cents kanji', 200, () => nSolid(true)],
+];
+function newMedals() { const L = MEDALS.filter(m => !S.med[m[0]] && m[5]() >= m[4]); L.forEach(m => { S.med[m[0]] = today(); }); if (L.length) save(); return L; }
+const medal = m => { const got = S.med[m[0]], n = Math.min(m[4], m[5]()); return `<li class="med ${got ? 'got' : ''}"><span class="med-i">${motif(m[1])}</span><div><b>${m[2]}</b><small>${got ? `Gagnée le ${dayText(got)}` : m[3]}</small>${got ? '' : `<span class="bar" role="img" aria-label="${n} sur ${m[4]}"><i style="width:${n / m[4] * 100}%"></i></span><small>${n} sur ${m[4]}</small>`}</div></li>`; };
+const medalsWon = L => L.length ? `<div class="won"><h2>${L.length > 1 ? 'Nouvelles médailles' : 'Nouvelle médaille'}</h2><ul class="meds">${L.slice(0, 3).map(medal).join('')}</ul>${L.length > 3 ? `<p class="sub">… et ${L.length - 3} de plus dans votre carnet.</p>` : ''}</div>` : '';
+function vMedals() {
+  newMedals();
+  const got = MEDALS.filter(m => S.med[m[0]]), left = MEDALS.filter(m => !S.med[m[0]]).sort((a, b) => b[5]() / b[4] - a[5]() / a[4]);
+  return `<section class="meds-s"><h2>Médailles <small>${got.length} sur ${MEDALS.length}</small></h2><p class="sub">Un jour de repos par semaine ne casse pas votre série.</p><ul class="meds">${[...got, ...left.slice(0, 3)].map(medal).join('')}</ul>${left.length > 3 ? `<details><summary>Voir les ${left.length - 3} autres</summary><ul class="meds">${left.slice(3).map(medal).join('')}</ul></details>` : ''}</section>`;
+}

@@ -41,10 +41,10 @@ const motif = m => `<svg class="motif" viewBox="0 0 64 64" aria-hidden="true">${
 
 // Tampon de gare : une seule encre, posé un peu de travers
 function stampSVG(st, got = true) {
-  const name = st.city || st.title, sub = st.kanji || st.kana, id = 'arc' + st.id, tilt = got ? ((+st.id.slice(1) * 7) % 17) - 8 : 0;
-  return `<svg class="stamp l-${st.line} ${got ? 'got' : 'empty'}" viewBox="0 0 120 120" role="img" aria-label="Tampon ${esc(name)}${got ? '' : ', pas encore obtenu'}"><g transform="rotate(${tilt} 60 60)"><circle cx="60" cy="60" r="56" class="r1"/><circle cx="60" cy="60" r="38.5" class="r2"/><defs><path id="${id}" d="M16 60a44 44 0 0188 0"/><path id="${id}b" d="M8.500 60a51.500 51.500 0 00103 0"/></defs>
-  <text class="t1"><textPath href="#${id}" startOffset="50%">${esc(name)}</textPath></text><text class="t2"><textPath href="#${id}b" startOffset="50%">${esc(sub)} · ${st.id}</textPath></text>
-  <svg x="37" y="37" width="46" height="46" viewBox="0 0 64 64" class="motif">${MOTIFS[st.motif]}</svg></g></svg>`;
+  const name = st.city || st.title, sub = st.kanji || st.kana, id = 'arc' + st.id, tilt = got ? ((+st.id.slice(1) * 7) % 17) - 8 : 0, state = !got ? 'empty' : sealed(st.id) ? 'got sealed' : 'got prov';
+  return `<svg class="stamp l-${st.line} ${state}" viewBox="0 0 120 120" role="img" aria-label="Tampon ${esc(name)}${!got ? ', pas encore obtenu' : sealed(st.id) ? ', définitif' : ', provisoire'}"><g transform="rotate(${tilt} 60 60)"><circle cx="60" cy="60" r="56" class="r1"/><circle cx="60" cy="60" r="38.5" class="r2"/><defs><path id="${id}" d="M16 60a44 44 0 0188 0"/><path id="${id}b" d="M8.500 60a51.500 51.500 0 00103 0"/></defs>
+  <text class="t1${name.length > 19 ? ' sm' : ''}"><textPath href="#${id}" startOffset="50%">${esc(name)}</textPath></text><text class="t2"><textPath href="#${id}b" startOffset="50%">${esc(sub)} · ${st.id}</textPath></text>
+  <svg x="37" y="37" width="46" height="46" viewBox="0 0 64 64" class="motif">${MOTIFS[st.motif]}</svg></g>${got && sealed(st.id) ? '<g class="seal"><circle cx="99" cy="99" r="15"/><path d="M92 99.500l5 5 9-10"/></g>' : ''}</svg>`;
 }
 
 // Un drapeau d'arbitre de touche, tenu en (36, 131) et penché vers la droite ; l'autre est son reflet

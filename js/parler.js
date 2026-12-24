@@ -1,7 +1,7 @@
 // Mots, conversations, grammaire et kanji : écrans, séances et petit dictionnaire.
 
 const kanaOnly = s => /^[ぁ-ヿ ]+$/.test(s);
-const phOn = r => S.cfg.romaji === 'on' ? ph(r) : '';
+const phOn = r => romOn() ? ph(r) : '';
 const seenIn = u => u.items.filter(p => S.ph[p.id]).length;
 const uniqBy = (a, f) => { const s = new Set(); return a.filter(x => !s.has(f(x)) && s.add(f(x))); };
 
@@ -12,7 +12,7 @@ const toEnd = q => { const c = $('.conv', q); c.scrollTop = c.scrollHeight; };
 
 /* ---------- Étapes : kanji ---------- */
 const bare = s => s.replace(/[()]/g, '');
-const kjFoils = (p, n) => { const u = unitById(p.id.split('.')[0]).items; return uniqBy([...shuffle(u), ...shuffle(KANJI.flatMap(x => x.items))].filter(x => x !== p && x.fr !== p.fr), x => x.fr).slice(0, n); };
+const kjFoils = (p, n) => { const u = unitById(p.id.split('.')[0]).items; return uniqBy([...shuffle(u), ...shuffle(KANJI.flatMap(x => x.items))].filter(x => x !== p && !near(x, p)), x => x.fr).slice(0, n); };
 const kjSay = p => `<span class="kn">${p.jp}</span> ${ph(p.r)} ${esc(p.wfr)}`;
 const kjCard = p => `<div class="meet kj"><div class="meet-g">${glyphSVG(p.c, { anim: true })}<button class="link" data-a="kj-redo" data-x="${p.id}">${icon('redo')}Revoir le tracé</button></div><div class="meet-t"><h2>${esc(p.fr)}</h2>
   <dl class="reads">${p.kun ? `<div><dt>Seul, ou suivi de kana</dt><dd><span class="kn">${p.kun}</span> ${ph(romajiWord(bare(p.kun)))}</dd></div>` : ''}<div><dt>Dans les mots composés</dt><dd><span class="kn">${p.on}</span> ${ph(romajiWord(p.on))}</dd></div></dl>
@@ -49,13 +49,13 @@ Object.assign(T, {
     q.innerHTML = `<p class="ask">La scène en entier</p>${hasVoice() ? `<button class="btn ghost" data-a="play-all" data-x="${u.id}">${icon('sound')}Tout écouter</button>` : ''}<div class="talk">${u.items.map(x => bubble(x)).join('')}</div>`; contBtn('Terminer');
   },
   hole(q, { p }) {
-    const on = S.cfg.romaji === 'on', show = (t, hid) => `<span class="tkp">${hid ? '<b class="gap">?</b>' : `<span class="kn">${t}</span>${on ? phJa(t) : ''}`}</span>`;
+    const on = romOn(), show = (t, hid) => `<span class="tkp">${hid ? '<b class="gap">?</b>' : `<span class="kn">${t}</span>${on ? phJa(t) : ''}`}</span>`;
     choice(q, { ask: 'Complétez la phrase', prompt: `<b class="mean">${esc(p.fr)}</b><div class="tks">${p.tk.map((t, i) => show(t, i === p.hole)).join('')}</div>`, cols: [p.tk[p.hole], ...p.bad].some(t => t.length > 7) ? 1 : 2, opts: shuffle([p.tk[p.hole], ...p.bad]).map(t => ({ h: `<span class="kn">${t}</span>${on ? phJa(t) : ''}`, ok: t === p.tk[p.hole] })),
       done: ok => result(ok, { ph: p.id, voice: p.v, slow: true, right: `<span class="kn">${p.tk[p.hole]}</span> ${phJa(p.tk[p.hole])}`, msg: `<span class="kn cut">${phraseHTML(p)}</span> ${ph(p.r)}`, memo: whyOf(p) }) });
   },
   pex(q, { p }) {
     const f = uniqBy([...shuffle(unitById(p.id.split('.')[0]).items), ...shuffle(THEMES.filter(u => u.lv === unitById(p.id.split('.')[0]).lv).flatMap(u => u.items))].filter(x => x.ex && x.ex[1] !== p.ex[1]), x => x.ex[1]).slice(0, 2);
-    choice(q, { ask: 'Que veut dire cette phrase ?', prompt: `<p class="kn ex-j" lang="ja">${exRuby(p.ex[0])}</p>${S.cfg.romaji === 'on' ? ph(romajiPhrase(exKana(p.ex[0]))) : ''}<span class="sub">${sayBtn(exText(p.ex[0]))}</span>`, cols: 1, opts: shuffle([p, ...f]).map(x => ({ h: esc(x.ex[1]), ok: x === p })),
+    choice(q, { ask: 'Que veut dire cette phrase ?', prompt: `<p class="kn ex-j" lang="ja">${exRuby(p.ex[0])}</p>${romOn(p) ? ph(romajiPhrase(exKana(p.ex[0]))) : ''}<span class="sub">${sayBtn(exText(p.ex[0]))}</span>`, cols: 1, opts: shuffle([p, ...f]).map(x => ({ h: esc(x.ex[1]), ok: x === p })),
       done: ok => result(ok, { ph: p.id, voice: exText(p.ex[0]), right: esc(p.ex[1]), msg: `${ok ? esc(p.ex[1]) : `<span class="kn" lang="ja">${exRuby(p.ex[0])}</span>`} ${ph(romajiPhrase(exKana(p.ex[0])))}`, memo: `<span class="kn">${p.jp}</span> ${ph(p.r)} ${esc(p.fr)}` }) });
   },
   kcard(q, { p }) { newPh(p.id); q.innerHTML = `<p class="ask">Nouveau kanji</p>${kjCard(p)}`; say(p.v); contBtn(); },
@@ -110,11 +110,10 @@ const PLAN = {
 const OUTRO = { v: 'Ces phrases vous attendent aussi dans Explorer, à montrer en grand écran.', m: 'Ces mots reviendront d’eux-mêmes dans vos révisions, juste avant que vous ne les oubliiez.', d: 'Rejouez la scène dans quelques jours : les réponses viendront plus vite.', g: 'Vous retrouverez cette règle dans presque toutes les phrases de l’application.', j: 'Vous les verrez partout dès la sortie de l’aéroport.' };
 function startUnit(id) {
   const u = unitById(id), plan = PLAN[u.line](u); closeSheet();
-  startSession({ line: u.line, steps: plan.steps, onEnd: ({ acc }) => {
+  startSession({ line: u.line, steps: [...warmUp(u), ...plan.steps], onEnd: ({ acc }) => {
     if (plan.left) return { title: `${plan.n} !`, text: `Encore ${plan.left} dans « ${esc(u.title)} » avant le tampon.`, next: ['unit-go', id, 'Continuer'] };
-    const L = LINES[u.line], first = !S.done[id], nx = L[L.indexOf(u) + 1];
-    S.done[id] = { stars: Math.max(S.done[id]?.stars || 0, acc >= 0.95 ? 3 : acc >= 0.8 ? 2 : 1), d: S.done[id]?.d || today() }; if (first) bump('st');
-    return { stamp: u, title: first ? `${esc(u.title)}, tampon obtenu !` : `${esc(u.title)}, c’est révisé`, text: OUTRO[u.line], bonus: first ? 30 : 10, next: nx ? ['unit-go', nx.id, `Suite : ${esc(nx.title)}`] : undefined };
+    const L = LINES[u.line], first = stampDone(id, acc), nx = L[L.indexOf(u) + 1];
+    return { stamp: u, title: stampTitle(id, u.title, first), text: OUTRO[u.line], note: stampNote(id), bonus: first ? 30 : 10, next: nx ? ['unit-go', nx.id, `Suite : ${esc(nx.title)}`] : undefined };
   } });
 }
 A['unit-go'] = startUnit;
@@ -129,7 +128,7 @@ A.unit = id => {
     j: () => `<p class="lead">${esc(u.scene)}</p><div class="kgrid kjs">${u.items.map(p => `<button class="ktile lv${Math.max(-1, S.ph[p.id]?.l ?? -1)}" data-a="kj" data-x="${p.id}"><span class="kn">${p.c}</span><small>${esc(p.fr.split(',')[0])}</small></button>`).join('')}</div>`,
   }[u.line]?.() ?? plist(u);
   const go = d ? 'Refaire le trajet' : lots && n ? 'Continuer' : u.line === 'd' ? 'Jouer la scène' : 'Monter à bord';
-  openSheet(`<div class="sh-st l-${u.line}"><div class="sh-top">${stampSVG(u, !!d)}<div><h2>${esc(u.title)} ${lvTag(u.lv)}</h2><p><span class="kn">${u.kana}</span> ${exPh(u.kana)}</p>${d ? stars(d.stars) : lots && n ? `<p class="sub">${n} sur ${u.items.length} déjà vus</p>` : ''}</div></div>${body}<div class="sh-btns sticky"><button class="btn big" data-a="unit-go" data-x="${id}">${icon('play')}${go}</button></div></div>`);
+  openSheet(`<div class="sh-st l-${u.line}"><div class="sh-top">${stampSVG(u, !!d)}<div><h2>${esc(u.title)} ${lvTag(u.lv)}</h2><p><span class="kn">${u.kana}</span> ${exPh(u.kana)}</p>${d ? stars(d.stars) + stampState(id) : lots && n ? `<p class="sub">${n} sur ${u.items.length} déjà vus</p>` : ''}</div></div>${body}<div class="sh-btns sticky">${canCheck(id) ? checkBtn(id) : ''}<button class="btn ${canCheck(id) ? 'ghost' : 'big'}" data-a="unit-go" data-x="${id}">${icon('play')}${go}</button></div></div>`);
 };
 const plist = u => `<ul class="plist">${u.items.map(p => `<li><div><span class="kn">${phraseHTML(p)}</span><small>${p.r}</small>${ph(p.r)}</div><span>${esc(p.fr)}</span>${sayBtn(p.v)}</li>`).join('')}</ul>`;
 A.kj = id => { const p = ITEM.get(id); openSheet(`<div class="sh-st l-j">${kjCard(p)}<div class="sh-btns"><button class="btn ghost" data-a="unit" data-x="${id.split('.')[0]}">Revenir à la liste</button></div></div>`); say(p.v); };
@@ -148,7 +147,7 @@ function vUnits(sub) {
   const t = TALK[sub], LL = LINES[t.l], ls = [...new Set(LL.map(u => u.lv))], cur = ls.includes(lvSel[sub]) ? lvSel[sub] : (LL.find(u => !S.done[u.id]) || LL[LL.length - 1]).lv, L = ls.length > 1 ? LL.filter(u => u.lv === cur) : LL, nx = LL.find(u => !S.done[u.id]), all = LL.flatMap(u => u.items), n = all.filter(p => S.ph[p.id]).length, big = 'mj'.includes(t.l), dn = LL.filter(u => S.done[u.id]).length;
   return `<div class="uhead l-${t.l}"><div><h2>${t.h}</h2><p>${t.p}</p></div><p class="ucount"><b>${big ? n : dn}</b> sur ${big ? all.length : LL.length}</p></div>
   ${ls.length > 1 ? `<div class="tog lvpick" role="group" aria-label="Choisir le niveau">${ls.map(l => `<button class="${l === cur ? 'on' : ''}" aria-pressed="${l === cur}" data-a="lvsel" data-x="${sub}:${l}">${lvTag(l)}<span>${NIV[l].t}</span></button>`).join('')}</div>` : ''}
-  <div class="ucards l-${t.l}">${L.map(u => { const s = seenIn(u), d = S.done[u.id]; return `<button class="ucard ${d ? 'done' : u === nx ? 'next' : ''}" data-a="unit" data-x="${u.id}">${t.l === 'j' ? `<span class="kn uk">${u.items[0].c}</span>` : motif(u.motif)}<span><b>${esc(u.title)} ${lvTag(u.lv)}</b><small><span class="kn">${u.kana}</span> ${exPh(u.kana)}</small></span>${d ? stars(d.stars) : big && s ? `<span class="pill">${s} sur ${u.items.length}</span>` : u === nx ? '<span class="pill">À suivre</span>' : ''}</button>`; }).join('')}</div>`;
+  <div class="ucards l-${t.l}">${L.map(u => { const s = seenIn(u), d = S.done[u.id]; return `<button class="ucard ${d ? 'done' : u === nx ? 'next' : ''}" data-a="unit" data-x="${u.id}">${t.l === 'j' ? `<span class="kn uk">${u.items[0].c}</span>` : motif(u.motif)}<span><b>${esc(u.title)} ${lvTag(u.lv)}</b><small><span class="kn">${u.kana}</span> ${exPh(u.kana)}</small></span>${d ? doneTag(u.id) : big && s ? `<span class="pill">${s} sur ${u.items.length}</span>` : u === nx ? '<span class="pill">À suivre</span>' : ''}</button>`; }).join('')}</div>`;
 }
 
 /* ---------- Petit dictionnaire ---------- */

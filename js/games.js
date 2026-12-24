@@ -60,7 +60,7 @@ const PLAY = {
       const p = { k, x, el }; el.addEventListener('pointerdown', e => { e.preventDefault(); grab(p); }); el.addEventListener('click', e => { if (e.detail === 0) grab(p); }); plates.push(p);
     };
     const ask = () => { const vis = plates.filter(p => !p.gone && p.x > belt.clientWidth * 0.5 && pool.includes(p.k)); target = vis.length && Math.random() < 0.6 ? pick(vis).k : draw(pool); since = 2; const w = $('#want'); w.textContent = label(target); w.classList.remove('flip'); void w.offsetWidth; w.classList.add('flip'); say(target); };
-    const lose = () => { lives--; combo = 0; sfx.ko(); buzz(60); belt.classList.remove('shake'); void belt.offsetWidth; belt.classList.add('shake'); stats(); if (lives <= 0) { dead = true; setTimeout(() => endGame('kaiten', score, { xp: score / 8, text: score > 250 ? 'Le chef vous offre le dessert.' : 'Le tapis a gagné cette fois. Les kana ratés reviendront plus souvent.' }), 700); } };
+    const lose = () => { lives--; combo = 0; sfx.ko(); buzz(60); belt.classList.remove('shake'); void belt.offsetWidth; belt.classList.add('shake'); stats(); if (lives <= 0) { dead = true; setTimeout(() => belt.isConnected && endGame('kaiten', score, { xp: score / 8, text: score > 250 ? 'Le chef vous offre le dessert.' : 'Le tapis a gagné cette fois. Les kana ratés reviendront plus souvent.' }), 700); } };
     const grab = p => {
       if (p.gone || dead) return;
       if (KANA[p.k].r === KANA[target].r && (S.pool.s === 'b' || p.k === target)) { p.gone = true; p.el.classList.add('eaten'); combo++; score += 10 + Math.min(combo, 10); speed = Math.min(230, speed * 1.035); record(S.kana, p.k, true); sfx.ok(); buzz(10); setTimeout(() => p.el.remove(), 350); stats(); ask(); }

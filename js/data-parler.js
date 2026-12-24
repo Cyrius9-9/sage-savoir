@@ -389,7 +389,7 @@ const KANJI = [
 六 | six | ロク | むっ(つ) | 六月 | ろくがつ | juin
 七 | sept | シチ | なな | 七時 | しちじ | sept heures
 八 | huit | ハチ | やっ(つ) | 八月 | はちがつ | août
-九 | neuf | キュウ | ここの(つ) | 九時 | くじ | neuf heures
+九 | neuf | キュウ ク | ここの(つ) | 九時 | くじ | neuf heures
 十 | dix | ジュウ | とお | 十円 | じゅうえん | dix yens
 百 | cent | ヒャク | | 百円 | ひゃくえん | cent yens
 千 | mille | セン | ち | 千円 | せんえん | mille yens
@@ -413,7 +413,7 @@ const KANJI = [
 電 | électricité | デン | | 電車 | でんしゃ | le train
 車 | véhicule | シャ | くるま | 自転車 | じてんしゃ | le vélo
 出 | sortir | シュツ | で(る) | 出口 | でぐち | la sortie
-入 | entrer | ニュウ | はい(る) | 入口 | いりぐち | l’entrée
+入 | entrer | ニュウ | い(る) はい(る) | 入口 | いりぐち | l’entrée
 口 | bouche, ouverture | コウ | くち | 北口 | きたぐち | la sortie nord
 東 | est | トウ | ひがし | 東京 | とうきょう | Tokyo
 西 | ouest | セイ | にし | 西口 | にしぐち | la sortie ouest

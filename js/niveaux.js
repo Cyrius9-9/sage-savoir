@@ -6,6 +6,14 @@ const LV_OLD = {"M04":2,"M05":2,"M07":2,"M09":2,"M17":2,"M18":2,"M20":2,"M22":3,
 // Chaque ligne est rangée du plus facile au plus difficile, dans l’ordre d’origine à niveau égal
 [UNITS, THEMES, DIALOGUES, GRAMMAR, KANJI].forEach(L => { L.forEach((u, i) => { u.lv = u.lv || LV_OLD[u.id] || 1; u.o = i; }); L.sort((a, b) => a.lv - b.lv || a.o - b.o); });
 
+// « Noms 12 » ne dit rien : le titre reprend deux mots de la leçon
+const clear = fr => fr.replace(/\([^)]*\)/g, '').split(/[;,:]/)[0].replace(/\s+/g, ' ').trim();
+[THEMES, KANJI].forEach(L => L.forEach(u => {
+  if (!/ \d+$/.test(u.title)) return;
+  const w = [...new Set(u.items.map(p => clear(p.fr)))].filter(x => x.length > 2 && x.length <= 18 && !/[!?…/]/.test(x)), a = [...w].find(x => x.length <= 14) || w[0], b = w.find(x => x !== a && x.length <= 14 && a.length + x.length <= 22) || w.find(x => x !== a);
+  if (a && b) { const t = `${a}, ${b}`; u.title = t[0].toUpperCase() + t.slice(1); }
+}));
+
 // Toutes les lignes réunies : sert à la recherche par identifiant et aux révisions
 const LINES = { v: UNITS, m: THEMES, d: DIALOGUES, g: GRAMMAR, j: KANJI };
 const ALL_UNITS = Object.values(LINES).flat();
