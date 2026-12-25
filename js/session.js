@@ -65,7 +65,16 @@ function note(step, ok, x, bad) {
 }
 
 // Un élément ne devient « solide » (niveau 4) qu'en le produisant : le reconnaître parmi des réponses ne suffit plus à partir du niveau 3
-const MAKE = ['pwrite', 'pread', 'speak', 'spell', 'order', 'trace', 'kwrite'];
+const MAKE = ['pwrite', 'pread', 'speak', 'spell', 'order', 'trace', 'kwrite', 'rwrite', 'rorder'];
+// Ce qui compte comme « retrouvé sans aide » : écrire, tracer sans modèle, construire. Le micro, trop variable selon l'appareil, n'y entre pas
+const RECALL = ['pwrite', 'pread', 'spell', 'order', 'trace', 'kwrite', 'rwrite', 'rorder', 'type', 'wtype', 'build', 'nbuild'];
+const recall = s => RECALL.includes(s.t) && !(s.t === 'trace' && !s.free);
+// La question ratée revient plus loin sous une forme à produire : on ne recopie pas la réponse qu'on vient de voir
+const harder = s => {
+  if (s.p && !s.p.kj && ['pmean', 'pjp', 'plisten'].includes(s.t)) return canWrite(s.p) ? { ...s, t: 'pwrite' } : s.p.tk?.length >= 3 ? { ...s, t: 'order' } : s;
+  if (s.k && KANA[s.k] && ['read', 'find', 'listen'].includes(s.t)) return STROKES[s.k] ? { t: 'trace', k: s.k } : fine() ? { t: 'type', k: s.k } : s;
+  return s;
+};
 const tooEasy = ({ t, p }) => !!p && S.ph[p.id]?.l >= 3 && (p.kj || canWrite(p)) && !MAKE.includes(t);
 
 // Résultat d'une étape. msg : la bonne réponse ; memo : l'aide affichée après une erreur ; x : le kana répondu à la place ;
@@ -80,12 +89,13 @@ function result(ok, { msg = '', memo = '', k, ph, voice, slow, x, right, bad } =
     if (ph && !(ok ? ses.hint || tooEasy(step) : step.t === 'speak')) { // au micro, l'appareil a pu mal entendre : pas de baisse de niveau
       record(S.ph, ph, ok); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
     ok ? ses.ok++ : ses.ko++; ses.row = ok ? 0 : ses.row + 1;
+    if (recall(step)) { if (ses.check || ses.rev) { bump('ma'); if (ok && !ses.hint) bump('mo'); } if (ok && !ses.hint) { bump('re'); ses.re = (ses.re || 0) + 1; } } // la mémoire mesurée : ce qu'on produit des jours plus tard, sans aide
   }
   if (!fails && !(ok && ses.hint)) note(step, ok, x, bad);
   if (ok) { if (!fails) ses.combo++; ses.best = Math.max(ses.best, ses.combo); sfx.ok(); buzz(12); } else ses.combo = 0;
   if (again && !fails) { // la question revient trois exercices plus loin, ou à la fin du quai si on y est déjà
     if (step.quai) { if (step.quai < 2) ses.steps.push({ ...step, quai: 2 }); }
-    else if (!step.redo && !step.u && step.t !== 'speak') { let at = ses.i + 4; while (['trace', 'kwrite'].includes(ses.steps[at]?.t)) at++; if (at <= ses.steps.length) ses.steps.splice(at, 0, { ...step, redo: 1 }); }
+    else if (!step.redo && !step.u && step.t !== 'speak') { let at = ses.i + 4; while (['trace', 'kwrite'].includes(ses.steps[at]?.t)) at++; if (at <= ses.steps.length) ses.steps.splice(at, 0, { ...harder(step), redo: 1 }); }
   }
   if (again && !fails && ses.row >= 3 && !ses.calm) { ses.calm = true; ses.steps.splice(ses.i + 1, 0, { t: 'breath', E: [...ses.errs.values()].slice(-3) }); }
   if (again) { ses.fix++; ses.trap = x; }
@@ -192,7 +202,7 @@ const T = {
   },
   build(q, { w }) {
     const u = splitKana(w.k), extra = sample(Object.values(KANA).filter(x => x.s === w.s && !u.includes(x.k) && S.kana[x.k] && x.k.length === 1).map(x => x.k), u.length < 4 ? 3 : 2);
-    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(w.fr)}</b><span class="sub">${S.cfg.romaji !== 'off' || !hasVoice() ? `${w.r} ${ph(w.r)}` : ''} ${sayBtn(w.v)}</span>`, parts: u, extra, done: ok => result(ok, { k: u.filter(x => KANA[x]), voice: w.v, slow: true, msg: `<span class="kn">${w.k}</span> ${w.r} ${ph(w.r)}${w.hint ? ` · ${esc(w.hint)}` : ''}` }) });
+    tiles(q, { ask: 'Composez le mot', prompt: `<b class="mean">${esc(w.fr)}</b><span class="sub">${(S.cfg.romaji !== 'off' && !noAid()) || !hasVoice() ? `${w.r} ${ph(w.r)}` : ''} ${sayBtn(w.v)}</span>`, parts: u, extra, done: ok => result(ok, { k: u.filter(x => KANA[x]), voice: w.v, slow: true, msg: `<span class="kn">${w.k}</span> ${w.r} ${ph(w.r)}${w.hint ? ` · ${esc(w.hint)}` : ''}` }) });
   },
   wread(q, { w }) {
     const u = splitKana(w.k), alts = new Set([w.r]); let guard = 0; // variantes : on change un seul kana
@@ -225,7 +235,7 @@ const twinTip = (k, o) => { const t = o && o !== k && TWINS.find(x => x[0].inclu
 // Deux traductions qui partagent un sens ne vont jamais ensemble : les deux réponses seraient justes
 const senses = x => x.sn || (x.sn = x.fr.toLowerCase().replace(/\([^)]*\)/g, '').split(/[;,:!?]/).map(s => s.trim().replace(/^(l’|le |la |les |un |une |des |se |s’|être |avoir )/, '')).filter(Boolean));
 const near = (a, b) => a.fr === b.fr || senses(a).some(s => senses(b).includes(s));
-const pFoils = p => { const ok = x => x !== p && !near(x, p) && x.k !== p.k, u = unitById(p.id.split('.')[0]).items.filter(ok), fr = new Set(), seen = new Set(); return [...sample(u, 5), ...sample(PHRASES.filter(ok), 3)].filter(x => !fr.has(x.fr) && !seen.has(x.k) && fr.add(x.fr) && seen.add(x.k)).slice(0, 3); };
+const pFoils = p => { const ok = x => x !== p && !near(x, p) && x.k !== p.k, u = unitById(p.u).items.filter(ok), fr = new Set(), seen = new Set(); return [...sample(u, 5), ...sample(PHRASES.filter(ok), 3)].filter(x => !fr.has(x.fr) && !seen.has(x.k) && fr.add(x.fr) && seen.add(x.k)).slice(0, 3); };
 // En japonais, les blocs « nom + particule » peuvent changer de place tant que le verbe ferme la phrase
 const blocks = tk => { const out = [[]]; tk.forEach(t => { out.at(-1).push(t); if (/^(は|を|に|で|が|へ|も|から|まで|きのう|あした|きょう|まいにち|いま|もう)$/.test(t)) out.push([]); }); return out.map(b => b.join(' ')).filter(Boolean); };
 const sameOrder = (got, want) => { const a = blocks(got), b = blocks(want); return a.at(-1) === b.at(-1) && a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|'); };
@@ -272,7 +282,7 @@ A.replay = (x, b) => { $('.glyph', b.closest('.meet, .kd')).outerHTML = glyphSVG
 /* ---------- Bilan ---------- */
 function finish() {
   const s = ses, n = s.ok + s.ko, acc = n ? s.ok / n : 1, mins = Math.max(1, Math.round((Date.now() - s.t0) / 60000));
-  const r = s.onEnd?.({ acc, n, s }) || {}; const xp = s.ok * 2 + (r.bonus ?? 10); gainXp(xp); save();
+  const r = s.onEnd?.({ acc, n, s }) || {}; const xp = s.ok + (s.re || 0) * 2 + s.up.size * 3 + (r.bonus ?? 10); // ce qu'on retrouve seul et ce qui progresse rapportent plus que ce qu'on reconnaît gainXp(xp); save();
   const won = newMedals(), hard = !s.test && r.next && acc < 0.6 && s.errs.size >= 3; // une leçon qui a résisté : on conseille de la reprendre avant d'avancer
   sfx.jingle(); ses = null;
   openStage(`<div class="end l-${s.line || 'h'}">${r.stamp ? `<div class="stamp-in">${stampSVG(r.stamp)}</div>` : pon(acc >= 0.7 ? 'joy' : 'ok')}<h1>${r.title || 'Terminus, bravo !'}</h1>${r.text ? `<p class="lead">${r.text}</p>` : ''}${r.note ? `<p class="prov-n">${r.note}</p>` : ''}
@@ -290,18 +300,18 @@ const nextStation = line => STATIONS.find(s => s.line === line && !S.done[s.id])
 const stIdx = st => +st.id.slice(1) - 1;
 
 function stationSteps(st) {
-  const ks = st.kana, idx = stIdx(st), steps = st.rules.map(r => ({ t: 'rule', r })), key = fine() ? 'type' : 'read';
+  const ks = st.kana, idx = stIdx(st), steps = st.rules.map(r => ({ t: 'rule', r })), key = fine() ? 'type' : 'read', make = k => fine() ? { t: 'type', k } : STROKES[k] ? { t: 'trace', k, free: 1 } : { t: 'read', k }; // retrouver le signe : au clavier, ou au doigt sans modèle
   const before = STATIONS.filter(s => s.line === st.line && stIdx(s) < idx).flatMap(s => s.kana).filter(k => S.kana[k]);
   const solo = ks.length && ks.every(k => MEMO[k]);
   if (solo) {
     ks.forEach((k, i) => { steps.push({ t: 'meet', k }, { t: 'trace', k }); if (i) steps.push({ t: i % 2 ? 'find' : 'read', k: i % 2 ? ks[i - 1] : pick(ks.slice(0, i)) }); });
     const q = shuffle(ks), at = i => q[i % q.length];
-    steps.push({ t: 'pairs', ks }, { t: 'listen', k: at(0) }, { t: 'trace', k: at(1), free: 1 }, { t: key, k: at(2) }, { t: 'listen', k: at(3) }, { t: 'trace', k: at(4), free: 1 });
+    steps.push({ t: 'pairs', ks }, { t: 'listen', k: at(0) }, { t: 'trace', k: at(1), free: 1 }, make(at(2)), { t: 'listen', k: at(3) }, { t: 'trace', k: at(4), free: 1 });
     const tw = ks.flatMap(k => twinsOf(k).filter(o => ks.includes(o) || S.kana[o]).map(o => [k, o]));
     sample(tw, 2).forEach(([k, o]) => steps.push({ t: 'twin', k, o }));
   } else if (ks.length) {
     steps.push({ t: 'grid', ks });
-    sample(ks, Math.min(9, ks.length)).forEach((k, i) => steps.push({ t: ['find', 'read', 'listen', key][i % 4], k }));
+    sample(ks, Math.min(9, ks.length)).forEach((k, i) => steps.push(i % 2 ? make(k) : { t: ['find', 'listen'][i % 4 / 2], k }));
     steps.push({ t: 'pairs', ks: distinct(ks, 5) });
   }
   byWeak(before).slice(0, 3).forEach((k, i) => steps.push({ t: ['read', 'find', 'listen'][i], k }));
@@ -315,6 +325,7 @@ const distinct = (ks, n) => { const seen = new Set(); return shuffle(ks).filter(
 
 function endStation(st, test, again) {
   return ({ acc }) => {
+    if (!test && acc < STAMP_MIN && !S.done[st.id]) return notYet(st.city, 'station-go', st.id);
     if (test && acc < 0.85) return { title: 'Pas encore', text: `Il faut 85 % pour valider ${esc(st.city)} d’un coup. La leçon complète prend cinq minutes.`, bonus: 0, next: ['station-go', st.id, 'Faire la leçon'] };
     const first = stampDone(st.id, acc, test && !again);
     if (test) st.kana.forEach(k => { const e = S.kana[k]; if (!e || e.l < 2) S.kana[k] = { ok: 0, ko: 0, ...e, l: 2, d: today() + 2, up: today() }; });
@@ -333,7 +344,7 @@ A['station-go'] = startStation; A['station-test'] = testStation;
 
 function kanaStep(k, i) {
   const l = Math.max(0, lvl(k)), pool = l <= 1 ? ['read', 'find', 'listen'] : l <= 3 ? ['listen', 'type', 'find', 'write'] : ['write', 'type', 'listen'];
-  let t = pool[i % pool.length]; if (t === 'type' && !fine()) t = 'read'; if (t === 'write') return STROKES[k] ? { t: 'trace', k, free: 1 } : { t: 'find', k };
+  let t = pool[i % pool.length]; if (t === 'type' && !fine()) t = 'write'; /* sur téléphone, on trace au doigt plutôt que de reconnaître */ if (t === 'write') return STROKES[k] ? { t: 'trace', k, free: 1 } : { t: 'find', k };
   return { t, k };
 }
 const byLate = a => shuffle(a).sort((x, y) => S.ph[x.id].d - S.ph[y.id].d || S.ph[x.id].l - S.ph[y.id].l); // le plus en retard d'abord
@@ -344,7 +355,7 @@ function startReview() {
   steps.push(...sample(tw, 2), ...ph.map(reviewStep));
   const known = w => splitKana(w.k).every(u => u === 'ー' || S.kana[u]);
   steps.push(...sample(WORDS.filter(known), 2).map(w => ({ t: 'wread', w })));
-  startSession({ line: KANA[ks[0]]?.s || 'v', steps, onEnd: () => { const n = dueKana().length + duePh().length; return { title: n ? 'Révisions avancées' : 'Révisions terminées', text: 'Ce que vous savez bien reviendra plus tard, ce qui résiste reviendra demain.', bonus: 15, next: n ? ['review', '', `Encore ${n} à revoir`] : undefined }; } });
+  startSession({ line: KANA[ks[0]]?.s || 'v', rev: true, steps, onEnd: () => { const n = dueKana().length + duePh().length; return { title: n ? 'Révisions avancées' : 'Révisions terminées', text: 'Ce que vous savez bien reviendra plus tard, ce qui résiste reviendra demain.', bonus: 15, next: n ? ['review', '', `Encore ${n} à revoir`] : undefined }; } });
 }
 A.review = startReview;
 function startSmart(s = 'h') {
@@ -362,7 +373,8 @@ function unitSteps(u) {
   it.forEach((p, i) => { steps.push({ t: 'pcard', p }); if (i % 2) steps.push({ t: i % 4 === 1 ? 'pmean' : 'pjp', p: it[i - 1] }); });
   steps.push({ t: 'pairs', ph: sample(it.filter(p => p.k.length < 16), 4) });
   const long = shuffle(it.filter(p => p.tk.length >= 3)), q = shuffle(it);
-  q.slice(0, 6).forEach((p, i) => { steps.push({ t: ['plisten', 'pjp', 'pmean'][i % 3], p }); if (i % 2 && long.length) steps.push({ t: 'order', p: long.pop() }); });
+  q.slice(0, 6).forEach((p, i) => { steps.push({ t: i % 3 === 1 && canWrite(p) ? 'pwrite' : ['plisten', 'pjp', 'pmean'][i % 3], p }); /* au second tour, on écrit déjà */ if (i % 2 && long.length) steps.push({ t: 'order', p: long.pop() }); });
   q.slice(6, 9).concat(q).slice(0, 3).forEach((p, i) => steps.push({ t: 'speak', p, mode: i < 2 ? 'repeat' : 'recall' }));
+  sample(it.filter(canWrite), 2).forEach(p => steps.push({ t: 'pwrite', p })); // pour finir, deux phrases à retrouver seul
   return steps;
 }

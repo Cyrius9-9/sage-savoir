@@ -3,7 +3,7 @@
 /* ---------- Le prochain train ---------- */
 // Une seule leçon conseillée, toutes lignes confondues : d'abord le niveau le plus bas, puis la ligne la moins avancée.
 // Les hiragana passent devant ; chaque ligne s'ouvre quand ses bases sont là. Rien n'est verrouillé : on ne fait que conseiller.
-const PATH = { h: { w: 0.3, on: () => true }, v: { w: 0.8, on: h => h >= 5 }, k: { w: 0.6, on: h => h >= 12 }, m: { w: 1, on: h => h >= 10 }, g: { w: 0.8, on: h => h >= 15 }, d: { w: 1, on: h => h >= 15 }, j: { w: 1, on: (h, k) => h >= 15 && k >= 10 } };
+const PATH = { h: { w: 0.3, on: () => true }, v: { w: 0.8, on: h => h >= 5 || S.trip }, k: { w: 0.6, on: h => h >= 12 }, m: { w: 1, on: h => h >= 10 }, g: { w: 0.8, on: h => h >= 15 }, d: { w: 1, on: h => h >= 15 }, j: { w: 1, on: (h, k) => h >= 15 && k >= 10 } };
 const lineOf = l => 'hk'.includes(l) ? STATIONS.filter(s => s.line === l) : LINES[l];
 const nextOf = l => lineOf(l).find(u => !S.done[u.id]);
 function nextLesson() {
@@ -21,12 +21,12 @@ function lessonTrain(u, why) {
 // Tout ce qui peut partir, dans l'ordre conseillé : ce qu'on est en train d'oublier passe avant la nouveauté
 function trains() {
   const due = dueKana().length + duePh().length, e = errsNow().length, chk = toCheck(), r = (b, dest, sub, info, act, x, why) => ({ b: `<span class="badge l-r"><b>${b}</b></span>`, dest, sub, info, act, go: act, x, why });
-  const rev = due && r('R', 'Révisions', `${due} à revoir aujourd’hui`, '5 min', 'review', '', 'C’est le moment : encore un peu et vous les oublieriez.');
+  const late = due >= 60, rev = due && r('R', 'Révisions', due > 24 ? `24 pour cette séance, ${due} en attente` : `${due} à revoir aujourd’hui`, '5 min', 'review', '', late ? 'Beaucoup de révisions attendent : on les rattrape avant d’ajouter du neuf, sinon tout s’empile.' : 'C’est le moment : encore un peu et vous les oublieriez.');
   const err = e && r('!', 'Vos erreurs', `${plural(e, 'erreur')} à corriger`, '4 min', 'errs', '', 'Les reprendre maintenant évite de buter dessus plus loin.');
-  const chq = chk.length && r('C', 'Contrôle', plural(chk.length, 'tampon à confirmer', 'tampons à confirmer'), '2 min', 'check', chk[0].id, 'Huit questions pour rendre un tampon définitif.');
+  const chq = chk.length && r('C', 'Contrôle', 'Vérifier de mémoire ' + plural(chk.length, 'leçon déjà faite', 'leçons déjà faites'), '2 min', 'check', chk[0].id, 'Huit questions sans aide, quelques jours après la leçon : si c’est resté, le tampon devient définitif.');
   const u = nextLesson(), les = u && lessonTrain(u, Object.keys(S.done).length ? 'Vous êtes à jour : place à la suite.' : 'Tout commence ici : cinq signes et leur son.');
-  const d = hasVoice() && DIALOGUES.find(x => S.done[x.id] && !S.done[x.id].ear && S.done[x.id].d < today()), h = lineOf('h').every(x => S.done[x.id]), txt = h && TEXTS.find(x => !(S.best[x.id] >= 60) && (x.lv === 1 ? nDone('m') >= 3 : u?.lv >= x.lv)), lec = txt && r('L', 'Lecture', `${esc(txt.title)} ${lvTag(txt.lv)}`, '3 min', 'text', txt.id, 'Un petit texte entier, puis trois questions.'), ear = d && r('É', 'À l’oreille', `${esc(d.title)}, sans texte`, '3 min', 'ear', d.id, 'Vous connaissez cette scène : la comprenez-vous sans la lire ?');
-  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, ...(today() % 2 ? [ear, lec, les] : [les, ear, lec]), rev, err].filter(Boolean);
+  const d = hasVoice() && DIALOGUES.find(x => S.done[x.id] && !S.done[x.id].ear && S.done[x.id].d < today()), h = lineOf('h').every(x => S.done[x.id]), txt = h && TEXTS.find(x => !(S.best[x.id] >= 60) && (x.lv === 1 ? nDone('m') >= 3 : u?.lv >= x.lv)), lec = txt && r('L', 'Lecture', `${esc(txt.title)} ${lvTag(txt.lv)}`, '3 min', 'text', txt.id, 'Un petit texte entier, puis trois questions.'), ear = d ? r('É', 'À l’oreille', `${esc(d.title)}, sans texte`, '3 min', 'ear', d.id, 'Vous connaissez cette scène : la comprenez-vous sans la lire ?') : hasVoice() && S.tried.nf !== today() && nfReady().length >= 8 && r('É', 'À l’oreille', 'Huit phrases jamais entendues', '4 min', 'nf', '', 'Des phrases absentes des leçons, faites de mots que vous connaissez : comme en vrai.');
+  const first = [due >= 15 && rev, e >= 5 && err, chq, due >= 5 && rev, ...(today() % 2 ? [ear, lec, !late && les] : [!late && les, ear, lec]), rev, err].filter(Boolean);
   const more = [...first.slice(1), ...'hkvmgdj'.split('').map(nextOf).filter(x => x && x !== u).map(x => lessonTrain(x))];
   return [first[0] || more[0], [...new Set(more)].filter(t => t !== first[0])];
 }
@@ -36,7 +36,7 @@ const trainMain = t => `<div class="dep-main">${t.b}<div class="dep-d"><b>${t.de
 /* ---------- Anticiper les blocages ---------- */
 // L'échauffement : avant une leçon, trois erreurs de la même ligne, avec un autre exercice. Il ne compte pas dans la note
 function warmUp(u) {
-  const mine = id => id[0] === 'k' ? KANA[id.slice(2)].s === u.line : id[0] === 'p' && id.slice(2).split('.')[0] !== u.id && unitById(id.slice(2).split('.')[0])?.line === u.line;
+  const mine = id => id[0] === 'k' ? KANA[id.slice(2)].s === u.line : id[0] === 'p' && ITEM.get(id.slice(2))?.u !== u.id && unitById(ITEM.get(id.slice(2))?.u)?.line === u.line;
   return errsNow().filter(mine).sort((a, b) => S.err[b].n - S.err[a].n).slice(0, 3).map(id => drillsFor({ id })[0]).filter(Boolean).map(s => ({ ...s, redo: 1, warm: 1 }));
 }
 // Avant une question déjà ratée plusieurs fois, un mot pour ralentir, sans donner la réponse
@@ -112,7 +112,7 @@ const medalsWon = L => L.length ? `<div class="won"><h2>${L.length > 1 ? 'Nouvel
 function vMedals() {
   newMedals();
   const got = MEDALS.filter(m => S.med[m[0]]), left = MEDALS.filter(m => !S.med[m[0]]).sort((a, b) => b[5]() / b[4] - a[5]() / a[4]);
-  return `<section class="meds-s"><h2>Médailles <small>${got.length} sur ${MEDALS.length}</small></h2><p class="sub">Un jour de repos par semaine ne casse pas votre série.</p><ul class="meds">${[...got, ...left.slice(0, 3)].map(medal).join('')}</ul>${left.length > 3 ? `<details><summary>Voir les ${left.length - 3} autres</summary><ul class="meds">${left.slice(3).map(medal).join('')}</ul></details>` : ''}</section>`;
+  return `<section class="meds-s"><h2>Médailles <small>${got.length} sur ${MEDALS.length}</small></h2><p class="sub">Un jour compte dans la série quand vous y retrouvez au moins une réponse seul. Un jour de repos par semaine ne la casse pas.</p><ul class="meds">${[...got, ...left.slice(0, 3)].map(medal).join('')}</ul>${left.length > 3 ? `<details><summary>Voir les ${left.length - 3} autres</summary><ul class="meds">${left.slice(3).map(medal).join('')}</ul></details>` : ''}</section>`;
 }
 
 // À la fin d'une leçon : le même départ conseillé que sur l'accueil, ou rester sur la ligne qu'on suivait
@@ -123,6 +123,9 @@ function suite(same) {
 
 /* ---------- Test de départ : ne pas réapprendre ce qu'on sait déjà ---------- */
 // Deux questions par gare, arrêt après quatre erreurs. Une gare sans faute est validée, et ses kana reviennent vite en révision.
+// Au tout premier lancement : qui part bientôt commence par les phrases utiles sur place, en romaji
+const tripCard = () => `<button class="wide-card w1 full" data-a="trip">${motif('bateau')}<span><b>Vous partez bientôt ?</b>Commencez par les phrases du voyage, écrites aussi en lettres latines. Les signes japonais viendront ensuite.</span>${icon('next')}</button>`;
+A.trip = () => { S.trip = true; save(); startUnit(UNITS[0].id); };
 const placeCard = l => STATIONS.filter(s => s.line === l && S.done[s.id]).length < 3 && (l === 'h' || S.done.H10) ? `<button class="wide-card w1 full" data-a="place" data-x="${l}">${motif('train')}<span><b>Vous lisez déjà des ${l === 'h' ? 'hiragana' : 'katakana'} ?</b>Un test de trois minutes vous évite les leçons que vous connaissez.</span></button>` : '';
 A.place = line => {
   const L = STATIONS.filter(s => s.line === line && s.kana.length), name = line === 'h' ? 'hiragana' : 'katakana';
@@ -167,9 +170,27 @@ A.ear = id => {
   } });
 };
 
+/* ---------- À l'oreille : des phrases jamais entendues ---------- */
+// Des phrases absentes des leçons, faites seulement de mots déjà vus : comprendre du neuf, comme en vrai. S.nf[n° de phrase] = 1 si comprise du premier coup
+const NF = NEUF.map(([lv, a, fr, need], i) => ({ i, lv, a, fr, need, v: exText(a), r: romajiPhrase(exKana(a)), tk: a.replace(/[、。！？]/g, '').split(' ').filter(Boolean).map(t => t.replace(/\{[^|}]+\|([^}]+)\}/g, '$1')) }));
+const nfReady = () => NF.filter(n => S.nf[n.i] !== 1 && n.need.every(id => S.ph[id]));
+const nfFoils = n => { const like = x => x.need.filter(id => n.need.includes(id)).length; return shuffle(NF.filter(x => x.fr !== n.fr && Math.abs(x.lv - n.lv) <= 1)).sort((a, b) => like(b) - like(a)).slice(0, 2); };
+const nfMsg = n => `<span class="kn ex-j" lang="ja">${exRuby(n.a)}</span> ${ph(n.r)} ${esc(n.fr)}`;
+const nfEar = n => `<button class="ear" data-a="say" data-x="${esc(n.v)}" aria-label="Réécouter">${icon('sound')}</button>${slowBtn(n.v)}`;
+const nfEnd = n => ok => { S.nf[n.i] = ok && !ses?.fix ? 1 : 0; result(ok, { voice: n.v, slow: true, msg: nfMsg(n) }); };
+T.nlisten = (q, { n }) => { choice(q, { ask: 'Phrase jamais entendue : que dit-elle ?', prompt: nfEar(n), cols: 1, opts: shuffle([n, ...nfFoils(n)]).map(x => ({ h: esc(x.fr), ok: x === n })), done: nfEnd(n) }); setTimeout(() => say(n.v), 250); };
+T.nbuild = (q, { n }) => { const extra = shuffle(NF.filter(x => x !== n && x.lv <= n.lv).flatMap(x => x.tk).filter(t => !n.tk.includes(t))).slice(0, 2); tiles(q, { ask: 'Écoutez, puis reconstituez la phrase', prompt: nfEar(n), parts: n.tk, extra, wide: true, done: nfEnd(n) }); setTimeout(() => say(n.v), 250); };
+A.nf = () => {
+  const L = shuffle(nfReady()).sort((a, b) => (S.nf[a.i] === 0) - (S.nf[b.i] === 0) || a.lv - b.lv).slice(0, 8); closeSheet();
+  if (!L.length) return toast('Apprenez encore quelques mots : les phrases arrivent avec eux.');
+  S.tried.nf = today(); save();
+  startSession({ line: 'd', steps: L.map((n, i) => ({ t: i % 2 && n.tk.length >= 3 ? 'nbuild' : 'nlisten', n })), onEnd: ({ acc }) => ({ title: acc >= 0.6 ? 'Du neuf, et compris !' : 'L’oreille se fait', text: acc >= 0.6 ? 'Ces phrases n’étaient dans aucune leçon : vous les avez comprises avec ce que vous savez déjà.' : 'Ces phrases reviendront : chaque écoute en éclaire un peu plus.', bonus: 10, ...suite() }) });
+};
+const vNf = () => hasVoice() ? `<div class="uhead l-d"><div><h2>Phrases jamais entendues</h2><p>Des phrases absentes des leçons, faites de mots que vous avez vus. On les écoute sans texte.</p><button class="btn ghost" data-a="nf">${icon('sound')}Écouter huit phrases</button></div><p class="ucount"><b>${NF.filter(n => S.nf[n.i] === 1).length}</b> comprises</p></div>` : '';
+
 /* ---------- Lire un texte entier ---------- */
 const textById = id => TEXTS.find(x => x.id === id), lineJp = l => `<span class="kn ex-j" lang="ja">${exRuby(l.a + '。')}</span>`;
-const textHTML = (x, fr) => x.L.map(l => `<div class="txl"><p>${lineJp(l)}${sayBtn(exText(l.a))}</p>${S.cfg.romaji === 'on' ? ph(romajiPhrase(exKana(l.a))) : ''}${fr ? `<p class="ex-f">${esc(l.fr)}</p>` : ''}</div>`).join('');
+const textHTML = (x, fr) => x.L.map(l => `<div class="txl"><p>${lineJp(l)}${sayBtn(exText(l.a))}</p>${(fr ? S.cfg.romaji !== 'off' : S.cfg.romaji === 'on' && !noAid()) ? ph(romajiPhrase(exKana(l.a))) : ''}${fr ? `<p class="ex-f">${esc(l.fr)}</p>` : ''}</div>`).join('');
 const textPlay = x => hasVoice() ? `<button class="btn ghost" data-a="text-play" data-x="${x.id}">${icon('sound')}Tout écouter</button>` : '';
 A['text-play'] = id => sayAll(textById(id).L.map(l => ({ v: exText(l.a) })), () => {});
 T.text = (q, { u }) => { q.innerHTML = `<p class="ask">Lisez à votre rythme</p><div class="txt"><h2>${esc(u.title)} ${lvTag(u.lv)}</h2>${textPlay(u)}${textHTML(u)}</div>`; contBtn('Passer aux questions'); };
@@ -177,7 +198,7 @@ T.tq = (q, { u, c }) => choice(q, { ask: esc(c.q), cls: 'txt', prompt: textHTML(
 T.textfr = (q, { u }) => { q.innerHTML = `<p class="ask">Le texte et sa traduction</p><div class="txt"><h2>${esc(u.title)}</h2>${textPlay(u)}${textHTML(u, true)}</div>`; contBtn('Terminer'); };
 A.text = id => {
   const u = textById(id); closeSheet();
-  startSession({ line: 'd', steps: [{ t: 'text', u }, ...u.Q.map(c => ({ t: 'tq', u, c })), { t: 'textfr', u }], onEnd: ({ acc }) => {
+  startSession({ line: 'd', read: true, steps: [{ t: 'text', u }, ...u.Q.map(c => ({ t: 'tq', u, c })), { t: 'textfr', u }], onEnd: ({ acc }) => {
     S.best[id] = Math.max(S.best[id] || 0, Math.round(acc * 100)); save();
     return { title: 'Texte lu en entier !', text: acc === 1 ? 'Tout est compris. Relisez-le à voix haute dans quelques jours.' : 'Relisez-le dans quelques jours : il paraîtra plus court.', bonus: 15, ...suite() };
   } });

@@ -33,14 +33,27 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- Sauvegarde ---------- */
 const KEY = 'sage-savoir.v1';
 const BLANK = {
-  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, med: {}, tried: {}, cop: 0, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0,
-  pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', goal: 60, speed: 0.9, voice: '', mic: true },
+  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, med: {}, tried: {}, cop: 0, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0, nf: {},
+  pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', aid: 'off', goal: 60, speed: 0.9, voice: '', mic: true },
 };
 // Première ouverture du carnet d'erreurs : on y range ce qui est déjà fragile
 function seedErr(s) { const o = {}; for (const [p, st] of [['k:', s?.kana], ['p:', s?.ph]]) for (const [id, e] of Object.entries(st || {})) if (e.ko && e.l <= 1) o[p + id] = { n: e.ko, d: e.d, c: 0, u: 0 }; return o; }
 const merge = s => {
   const o = { ...structuredClone(BLANK), ...s, err: s?.err || seedErr(s), cfg: { ...BLANK.cfg, ...s?.cfg }, pool: { ...BLANK.pool, ...s?.pool } };
   for (const k in BLANK) if (o[k] === null || typeof o[k] !== typeof BLANK[k] || Array.isArray(o[k]) !== Array.isArray(BLANK[k])) o[k] = structuredClone(BLANK[k]); // champ abîmé
+  return renamed(o);
+};
+// 25/12/2026 : les leçons de mots M23 à M450 sont rangées par thème (M501 et suivantes). Une nouvelle leçon garde son tampon si tous ses mots venaient de leçons tamponnées.
+const renamed = o => {
+  const old = Object.keys(o.done).filter(id => /^M\d+$/.test(id) && +id.slice(1) >= 23 && +id.slice(1) <= 450);
+  if (!old.length) return o;
+  try { for (const u of THEMES) if (+u.id.slice(1) > 500) {
+    const ds = [...new Set(u.items.map(p => p.id.split('.')[0]))].map(id => o.done[id]);
+    if (ds.some(d => !d)) continue;
+    const v = ds.every(d => d.v), max = k => Math.max(...ds.map(d => d[k] || 0));
+    o.done[u.id] = { stars: Math.min(...ds.map(d => d.stars || 1)), d: max('d'), ...(v ? { v: max('v') } : { c: max('c') || max('d') + 3 }) };
+  } } catch { return o; } // en cas de souci, on garde les anciens tampons tels quels
+  old.forEach(id => delete o.done[id]);
   return o;
 };
 const keep = (name, raw) => { try { if (raw) localStorage.setItem(KEY + name, raw); } catch { /* plus de place */ } };
@@ -62,10 +75,11 @@ const today = () => dayNum();
 const dayLog = (n = today()) => S.days[n] || { xp: 0, ok: 0, n: 0, g: 0, st: 0, tr: 0 };
 function bump(field, v = 1) { const t = today(), d = dayLog(t); S.days[t] = { ...d, [field]: (d[field] || 0) + v }; }
 function gainXp(n) { if (n <= 0) return; S.xp += n; bump('xp', n); save(); paintChips(); }
-// Jours de suite. Un jour de repos par semaine ne casse pas la série
+// Jours de suite où l'on a vraiment travaillé : au moins une réponse retrouvée seul, un tampon ou un contrôle (avant 20812, tout jour avec des points). Un jour de repos par semaine ne casse pas la série
+const worked = t => { const d = dayLog(t); return t < 20812 ? d.xp > 0 : (d.re || 0) + (d.st || 0) + (d.v || 0) > 0; };
 function streak() {
-  let t = today(), n = 0, rest = Infinity; if (!dayLog(t).xp) t--;
-  for (;;) { if (dayLog(t).xp > 0) n++; else if (rest - t >= 7 && dayLog(t - 1).xp > 0) rest = t; else return n; t--; }
+  let t = today(), n = 0, rest = Infinity; if (!worked(t)) t--;
+  for (;;) { if (worked(t)) n++; else if (rest - t >= 7 && worked(t - 1)) rest = t; else return n; t--; }
 }
 
 const GRADES = [[0, 'Voyageur sans billet'], [60, 'Passager'], [250, 'Habitué du quai'], [600, 'Poinçonneur'], [1200, 'Contrôleur'], [2200, 'Conducteur'], [3600, 'Conducteur de Shinkansen'], [5500, 'Chef de gare'], [8000, 'Légende du rail'], [12000, 'Sage du réseau'], [18000, 'Grand sage, l’égal de Pon']];
@@ -76,7 +90,7 @@ const GAPS = [0, 1, 2, 4, 8, 16, 35];
 function record(store, id, ok) {
   const t = today(), e = store[id] || (store[id] = { l: 0, d: t, ok: 0, ko: 0, up: 0 });
   // Au dernier niveau, l'écart double à chaque réussite, jusqu'à six mois : on ne révise plus pour rien ce qui tient
-  if (ok) { e.ok++; if (e.up !== t) { e.g = e.l === 6 ? Math.min(180, (e.g || 35) * 2) : 0; e.l = Math.min(6, e.l + 1); e.up = t; e.d = t + (e.g || GAPS[e.l]); } }
+  if (ok) { e.ok++; if (e.up !== t) { e.g = e.l === 6 ? Math.min(180, (e.g || 35) * 2) : 0; e.l = Math.min(6, e.l + 1); e.up = t; e.d = t + (e.g || GAPS[e.l]); bump('up'); } }
   // Un oubli ramène au niveau 3 au plus : l'élément reviendra vite, puis de plus en plus loin
   else { e.ko++; e.l = Math.max(0, Math.min(3, e.l - 1)); e.d = t; e.up = 0; e.g = 0; }
   bump('n'); if (ok) bump('ok');
@@ -93,7 +107,10 @@ function errOk(id) {
 // Deux kana pris l'un pour l'autre
 const mixUp = (a, b) => { const p = [a, b].sort().join('|'); S.mix[p] = (S.mix[p] || 0) + 1; };
 // La prononciation pendant les exercices : toujours, jamais, ou seulement tant que l'élément n'est pas solide
-const romOn = p => S.cfg.romaji === 'on' || (S.cfg.romaji === 'fade' && !(S.ph[p?.id]?.l >= 4));
+// Contrôles, tests, révisions et textes notés : la prononciation des signes déjà connus est masquée, pour vérifier qu'on lit vraiment. Elle s'affiche après la réponse
+const noAid = () => !!ses && !!(ses.check || ses.test || ses.rev || ses.read) && S.cfg.aid !== 'on';
+const canRead = p => !p?.k || [...p.k].every(c => !KANA[c] || S.kana[c]?.l >= 1);
+const romOn = p => (S.cfg.romaji === 'on' || (S.cfg.romaji === 'fade' && !(S.ph[p?.id]?.l >= 4))) && !(noAid() && canRead(p));
 const lvl = k => S.kana[k]?.l ?? -1;
 const seenKana = s => Object.keys(S.kana).filter(k => KANA[k] && (!s || KANA[k].s === s));
 const dueKana = () => seenKana().filter(k => S.kana[k].d <= today());

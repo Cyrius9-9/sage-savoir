@@ -19,4 +19,5 @@ const LINES = { v: UNITS, m: THEMES, d: DIALOGUES, g: GRAMMAR, j: KANJI };
 const ALL_UNITS = Object.values(LINES).flat();
 const ALL_ITEMS = ALL_UNITS.flatMap(u => u.items);
 const ITEM = new Map(ALL_ITEMS.map(x => [x.id, x]));
+ALL_UNITS.forEach(u => u.items.forEach(p => { p.u = u.id; })); // leçon de chaque mot : son identifiant ne la donne plus depuis le rangement par thème
 const lvTag = (lv = 1) => `<span class="lvt" data-l="${lv}" title="Niveau ${NIV[lv].n} · ${NIV[lv].t} (≈ JLPT ${NIV[lv].j})">${NIV[lv].n}</span>`;
