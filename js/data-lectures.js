@@ -37,13 +37,13 @@ Où veut-il aller le mois prochain ? | à Nara | à Ōsaka | encore à Kyōto |
 {明日|あした} の {約束|やくそく} です が {少|すこ}し {遅|おく}れます | pour notre rendez-vous de demain, j’aurai un peu de retard
 {仕事|しごと} が {六時|ろくじ} まで ある から です | c’est parce que je travaille jusqu’à six heures
 {七時|しちじ} に {映画館|えいがかん} の {前|まえ} で {会|あ}いましょう | retrouvons-nous à sept heures devant le cinéma
-もし {雨|あめ} だったら {中|なか} で {待|ま}って いて ください | s’il pleut, attends-moi à l’intérieur`, `
+もし {雨|あめ} だったら {中|なか} で {待|ま}って いて ください | s’il pleut, attendez-moi à l’intérieur`, `
 Pourquoi Yuki sera-t-elle en retard ? | à cause de son travail | à cause du train | parce qu’elle est malade | 2
 Où est le rendez-vous ? | devant le cinéma | devant la gare | à son bureau | 3
 Que faire s’il pleut ? | attendre à l’intérieur | annuler le rendez-vous | venir en taxi | 4`],
 ['T06', 2, 'Perdu à Shinjuku', 'まいご', 'boussole', `
 {昨日|きのう} {新宿駅|しんじゅくえき} で {道|みち} に {迷|まよ}いました | hier, je me suis perdu dans la gare de Shinjuku
-{出口|でぐち} が {多|おお}くて {地図|ちず} を {見|み}ても わかりません でした | il y a tant de sorties que même le plan ne m’aidait pas
+{出口|でぐち} が {多|おお}くて {地図|ちず} を {見|み}ても わかりません でした | il y avait tant de sorties que même le plan ne m’aidait pas
 {駅員|えきいん}さん に {聞|き}いたら {親切|しんせつ} に {教|おし}えて くれました | j’ai demandé à un agent, qui m’a gentiment renseigné
 {次|つぎ} は {南口|みなみぐち} で {会|あ}う こと に します | la prochaine fois, je donnerai rendez-vous à la sortie sud`, `
 Pourquoi s’est-il perdu ? | il y a trop de sorties | la gare était fermée | il n’avait pas de plan | 2

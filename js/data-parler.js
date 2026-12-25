@@ -154,7 +154,7 @@ b | ありがとう ございます | ありがとうございます | merci bea
 b | すみません きょうと に いきたいん です が | すみません、京都に行きたいんですが | bonjour, je voudrais aller à Kyoto | La fin {n desu ga} laisse la demande ouverte : c’est plus doux.
 a | なんじ ごろ ですか | 何時ごろですか | vers quelle heure ?
 b | じゅうじ ごろ です | 十時ごろです | vers dix heures
-a | していせき ですか じゆうせき ですか | 指定席ですか、自由席ですか | place réservée ou place libre ?
+a | していせき ですか じゆうせき ですか | 指定席ですか、自由席ですか | place réservée ou non réservée ?
 b | していせき を おねがい します | 指定席をお願いします | une place réservée, s’il vous plaît
 a | かたみち ですか おうふく ですか | 片道ですか、往復ですか | aller simple ou aller-retour ?
 b | かたみち で おねがい します | 片道でお願いします | un aller simple, s’il vous plaît
@@ -405,7 +405,7 @@ const KANJI = [
 土 | terre | ド | つち | 土曜日 | どようび | samedi
 年 | année | ネン | とし | 今年 | ことし | cette année
 時 | heure, moment | ジ | とき | 時間 | じかん | le temps, l’heure
-分 | minute, partie | フン | わ(かる) | 半分 | はんぶん | la moitié
+分 | minute, partie | フン ブン | わ(かる) | 半分 | はんぶん | la moitié
 今 | maintenant | コン | いま | 今日 | きょう | aujourd’hui
 週 | semaine | シュウ | | 来週 | らいしゅう | la semaine prochaine`],
   ['J03', 'À la gare', 'えき', 'train', 'Les grandes gares ont une sortie par point cardinal. Le reste se reconnaît partout sur les panneaux.', `
@@ -475,7 +475,7 @@ const KANJI = [
 町 | ville, quartier | チョウ | まち | 港町 | みなとまち | la ville portuaire
 道 | chemin, route | ドウ | みち | 鉄道 | てつどう | le chemin de fer
 寺 | temple | ジ | てら | お寺 | おてら | le temple bouddhique
-神 | dieu, esprit | シン | かみ | 神社 | じんじゃ | le sanctuaire shintō`],
+神 | dieu, esprit | シン ジン | かみ | 神社 | じんじゃ | le sanctuaire shintō`],
   ['J08', 'Agir et décrire', 'うごき', 'bateau', 'Les petits kana collés derrière, comme べる dans 食べる, montrent qu’on lit le kanji à la japonaise.', `
 行 | aller | コウ | い(く) | 銀行 | ぎんこう | la banque
 来 | venir | ライ | く(る) | 来年 | らいねん | l’année prochaine

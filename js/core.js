@@ -33,7 +33,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- Sauvegarde ---------- */
 const KEY = 'sage-savoir.v1';
 const BLANK = {
-  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, med: {}, tried: {}, cop: 0, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0, nf: {},
+  xp: 0, kana: {}, ph: {}, done: {}, days: {}, best: {}, med: {}, tried: {}, cop: 0, name: '', depart: '', checks: {}, extra: [], rate: 175, intro: false, err: {}, mix: {}, fixed: 0, nf: {}, oral: {},
   pool: { s: 'h', q: 'seen' }, abc: { s: 'h', q: '10' }, cfg: { theme: 'auto', sound: true, auto: true, romaji: 'on', aid: 'off', goal: 60, speed: 0.9, voice: '', mic: true },
 };
 // Première ouverture du carnet d'erreurs : on y range ce qui est déjà fragile
@@ -87,12 +87,16 @@ const grade = () => { let i = GRADES.length - 1; while (S.xp < GRADES[i][0]) i--
 
 /* ---------- Mémoire espacée (kana et phrases) ---------- */
 const GAPS = [0, 1, 2, 4, 8, 16, 35];
-function record(store, id, ok) {
+// f : facilité propre à l'élément (0,5 à 2). Elle monte quand on le retrouve, surtout de mémoire (hard : réponse écrite
+// ou tracée), et baisse à chaque oubli. L'écart avant la révision suivante est multiplié par f : un mot souvent raté
+// revient plus tôt, un mot facile plus tard.
+const ease = e => e.f ?? 1;
+function record(store, id, ok, hard) {
   const t = today(), e = store[id] || (store[id] = { l: 0, d: t, ok: 0, ko: 0, up: 0 });
-  // Au dernier niveau, l'écart double à chaque réussite, jusqu'à six mois : on ne révise plus pour rien ce qui tient
-  if (ok) { e.ok++; if (e.up !== t) { e.g = e.l === 6 ? Math.min(180, (e.g || 35) * 2) : 0; e.l = Math.min(6, e.l + 1); e.up = t; e.d = t + (e.g || GAPS[e.l]); bump('up'); } }
+  // Au dernier niveau, l'écart grandit à chaque réussite (il double pour un élément moyen), jusqu'à six mois
+  if (ok) { e.ok++; if (e.up !== t) { e.f = Math.min(2, ease(e) + (hard ? 0.15 : 0.05)); e.g = e.l === 6 ? Math.min(180, Math.round((e.g || GAPS[6] * e.f) * (1 + Math.min(1.5, e.f)))) : 0; e.l = Math.min(6, e.l + 1); e.up = t; e.d = t + (e.g || Math.max(1, Math.round(GAPS[e.l] * e.f))); bump('up'); } }
   // Un oubli ramène au niveau 3 au plus : l'élément reviendra vite, puis de plus en plus loin
-  else { e.ko++; e.l = Math.max(0, Math.min(3, e.l - 1)); e.d = t; e.up = 0; e.g = 0; }
+  else { e.ko++; e.f = Math.max(0.5, ease(e) - 0.2); e.l = Math.max(0, Math.min(3, e.l - 1)); e.d = t; e.up = 0; e.g = 0; }
   bump('n'); if (ok) bump('ok');
 }
 // Carnet d'erreurs. n : fautes, d : jour de la dernière, c et u : réussite déjà comptée et son jour.

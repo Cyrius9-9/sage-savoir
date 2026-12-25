@@ -68,7 +68,7 @@ function note(step, ok, x, bad) {
 const MAKE = ['pwrite', 'pread', 'speak', 'spell', 'order', 'trace', 'kwrite', 'rwrite', 'rorder'];
 // Ce qui compte comme « retrouvé sans aide » : écrire, tracer sans modèle, construire. Le micro, trop variable selon l'appareil, n'y entre pas
 const RECALL = ['pwrite', 'pread', 'spell', 'order', 'trace', 'kwrite', 'rwrite', 'rorder', 'type', 'wtype', 'build', 'nbuild'];
-const recall = s => RECALL.includes(s.t) && !(s.t === 'trace' && !s.free);
+const recall = s => RECALL.includes(s.t) && !(s.t === 'trace' && !s.free) || (s.t === 'speak' && s.mode === 'recall' && !s.self && micOK()); // dit de mémoire et reconnu par le micro
 // La question ratée revient plus loin sous une forme à produire : on ne recopie pas la réponse qu'on vient de voir
 const harder = s => {
   if (s.p && !s.p.kj && ['pmean', 'pjp', 'plisten'].includes(s.t)) return canWrite(s.p) ? { ...s, t: 'pwrite' } : s.p.tk?.length >= 3 ? { ...s, t: 'order' } : s;
@@ -85,9 +85,9 @@ function result(ok, { msg = '', memo = '', k, ph, voice, slow, x, right, bad } =
   const step = ses.steps[ses.i], fails = ses.fix, one = k && !Array.isArray(k), again = !ok && !ses.test && !bad, last = again && fails + 1 >= (step.t === 'speak' ? 2 : 3);
   if (!step.redo && !fails) {
     const was = ph && S.ph[ph]?.l;
-    for (const x of [].concat(k || [])) if (KANA[x]) { const l = lvl(x); record(S.kana, x, ok); if (lvl(x) > l) ses.up.add(x); }
+    for (const x of [].concat(k || [])) if (KANA[x]) { const l = lvl(x); record(S.kana, x, ok, recall(step)); if (lvl(x) > l) ses.up.add(x); }
     if (ph && !(ok ? ses.hint || tooEasy(step) : step.t === 'speak')) { // au micro, l'appareil a pu mal entendre : pas de baisse de niveau
-      record(S.ph, ph, ok); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
+      record(S.ph, ph, ok, recall(step)); if (S.ph[ph].l > was) ses.up.add(ph); } // avec un indice, l'élément ne monte pas de niveau
     ok ? ses.ok++ : ses.ko++; ses.row = ok ? 0 : ses.row + 1;
     if (recall(step)) { if (ses.check || ses.rev) { bump('ma'); if (ok && !ses.hint) bump('mo'); } if (ok && !ses.hint) { bump('re'); ses.re = (ses.re || 0) + 1; } } // la mémoire mesurée : ce qu'on produit des jours plus tard, sans aide
   }
@@ -119,7 +119,7 @@ function feedback(ok, { msg, memo, k, ph, one, voice, slow, x, right, again, las
     setTimeout(tick, slow || ph ? 2200 : 1100);
   } else if (fine()) $('#foot .btn').focus({ preventScroll: true });
 }
-const memoOf = k => MEMO[k] ? `<b><span class="kn">${k}</span> = ${label(k)}</b> ${phK(k)}. ${bold(MEMO[k])}` : `<span class="kn">${k}</span> se lit « ${label(k)} » ${phK(k)}.`;
+const memoOf = k => MEMO[k] ? `<b><span class="kn">${k}</span> = ${label(k)}</b>${phK(k) && " " + phK(k)}. ${bold(MEMO[k])}` : `<span class="kn">${k}</span> se lit « ${label(k)} » ${phK(k)}.`;
 
 /* ---------- Choix multiples ---------- */
 function choice(root, { ask, prompt, opts, cols = 2, cls = '', done }) {
@@ -282,7 +282,7 @@ A.replay = (x, b) => { $('.glyph', b.closest('.meet, .kd')).outerHTML = glyphSVG
 /* ---------- Bilan ---------- */
 function finish() {
   const s = ses, n = s.ok + s.ko, acc = n ? s.ok / n : 1, mins = Math.max(1, Math.round((Date.now() - s.t0) / 60000));
-  const r = s.onEnd?.({ acc, n, s }) || {}; const xp = s.ok + (s.re || 0) * 2 + s.up.size * 3 + (r.bonus ?? 10); // ce qu'on retrouve seul et ce qui progresse rapportent plus que ce qu'on reconnaît gainXp(xp); save();
+  const r = s.onEnd?.({ acc, n, s }) || {}; const xp = s.ok + (s.re || 0) * 2 + s.up.size * 3 + (r.bonus ?? 10); /* ce qu'on retrouve seul et ce qui progresse rapportent plus que ce qu'on reconnaît */ gainXp(xp); save();
   const won = newMedals(), hard = !s.test && r.next && acc < 0.6 && s.errs.size >= 3; // une leçon qui a résisté : on conseille de la reprendre avant d'avancer
   sfx.jingle(); ses = null;
   openStage(`<div class="end l-${s.line || 'h'}">${r.stamp ? `<div class="stamp-in">${stampSVG(r.stamp)}</div>` : pon(acc >= 0.7 ? 'joy' : 'ok')}<h1>${r.title || 'Terminus, bravo !'}</h1>${r.text ? `<p class="lead">${r.text}</p>` : ''}${r.note ? `<p class="prov-n">${r.note}</p>` : ''}

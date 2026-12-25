@@ -85,10 +85,10 @@ const nSealed = () => Object.keys(S.done).filter(sealed).length;
 const A1 = [...STATIONS, ...ALL_UNITS.filter(u => u.lv === 1)];
 // [repère, dessin, nom, ce qu'il faut faire, combien, où on en est]
 const MEDALS = [
-  ['s1', 'torii', 'Premier tampon', 'Terminer une leçon', 1, () => nDone()],
+  ['s1', 'torii', 'Premier tampon', 'Réussir une leçon à 80 % du premier coup', 1, () => nDone()],
   ['s10', 'train', 'Dix arrêts', 'Obtenir dix tampons', 10, () => nDone()],
-  ['s50', 'boussole', 'Cinquante arrêts', 'Obtenir cinquante tampons', 50, () => nDone()],
-  ['s200', 'carte', 'Grand voyageur', 'Obtenir deux cents tampons', 200, () => nDone()],
+  ['s50', 'boussole', 'Cinquante arrêts', 'Rendre cinquante tampons définitifs', 50, nSealed],
+  ['s200', 'carte', 'Grand voyageur', 'Rendre deux cents tampons définitifs', 200, nSealed],
   ['h', 'pingouin', 'Terminus Hiragana', 'Finir la ligne Hiragana', 15, () => nDone('h')],
   ['k', 'bateau', 'Terminus Katakana', 'Finir la ligne Katakana', 15, () => nDone('k')],
   ['v', 'sac', 'Prêt à partir', 'Finir la ligne Voyage', UNITS.length, () => nDone('v')],

@@ -26,8 +26,11 @@ function gamePool({ single = false, script = S.pool.s } = {}) {
 // Tirage qui insiste sur les kana fragiles, sans jamais répéter le précédent
 let lastDraw; const draw = pool => { const c = byWeak(sample(pool.filter(k => k !== lastDraw), 4)); return lastDraw = c[0]; };
 
+// Points d'un jeu : 3 par signe qui monte d'un niveau pendant la partie (une fois par jour au plus), plus 3 pour avoir joué.
+// Le score sert au record ; ce sont les progrès qui font gagner des points et des grades.
+let gUp = 0; const gameUp = () => Math.max(0, (dayLog(today()).up || 0) - gUp);
 function openGame(id, body, title) {
-  const g = GAMES.find(x => x.id === id); stageStop?.(); stageStop = null; ses = null;
+  gUp = dayLog(today()).up || 0; const g = GAMES.find(x => x.id === id); stageStop?.(); stageStop = null; ses = null;
   openStage(`<header class="st-top"><button class="round" data-a="quit" aria-label="Quitter le jeu">${icon('close')}</button><h2>${title || g.title}</h2><div class="gstats" id="gs" aria-live="polite"></div></header><div class="gprog" id="gp" role="progressbar" aria-label="Progression de la partie" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div class="g g-${id}" id="g">${body}</div>`, 'game');
   return $('#g');
 }
@@ -37,9 +40,9 @@ const hearts = n => `<span class="hearts" aria-label="${n} vies">${[0, 1, 2].map
 function endGame(id, score, { text = '', xp = 0, title, mood, extra = '' } = {}) {
   stageStop?.(); stageStop = null;
   const g = GAMES.find(x => x.id === id) || { unit: '', title: '' }, old = S.best[id], rec = old === undefined || (g.low ? score < old : score > old);
-  if (rec) S.best[id] = score; bump('g'); gainXp(Math.min(60, Math.round(xp))); save(); sfx.jingle();
+  if (rec) S.best[id] = score; bump('g'); const up = gameUp(), pts = Math.min(45, up * 3 + (xp > 0 ? 3 : 0)); gainXp(pts); save(); sfx.jingle();
   openStage(`<div class="end">${pon(mood || (rec ? 'joy' : 'ok'))}<h1>${title || (rec && old !== undefined ? 'Nouveau record !' : 'Partie terminée')}</h1><p class="score"><b>${score}</b> ${g.unit}</p><p class="lead">${text}</p>${extra}
-  <div class="nums"><div><b>${S.best[id]}</b>votre record</div><div><b>+${Math.min(60, Math.round(xp))}</b>points</div></div><div class="end-btns"><button class="btn big" data-a="game" data-x="${id}">${icon('redo')}Rejouer</button><button class="btn ghost" data-a="quit">Revenir</button></div></div>`, 'ending');
+  <div class="nums"><div><b>${S.best[id]}</b>votre record</div><div><b>+${pts}</b>points${up ? ' · ' + plural(up, 'signe en progrès', 'signes en progrès') : ''}</div></div><div class="end-btns"><button class="btn big" data-a="game" data-x="${id}">${icon('redo')}Rejouer</button><button class="btn ghost" data-a="quit">Revenir</button></div></div>`, 'ending');
 }
 A.game = id => PLAY[id]();
 A.pool = x => { const [k, v] = x.split(':'); S.pool[k] = v; save(); render(); };

@@ -90,7 +90,7 @@ const THEMES = [
 ていしょく | 定食 | le menu complet
 おおもり | 大盛り | la grande portion
 はんぶん | 半分 | la moitié
-おかわり | お代わり | une deuxième fois, du rab
+おかわり | お代わり | une deuxième portion, du rab
 たべほうだい | 食べ放題 | à volonté
 いざかや | 居酒屋 | le bar à petits plats
 からい | 辛い | piquant
@@ -251,7 +251,7 @@ const THEMES = [
 にわ | 庭 | le jardin
 げんかん | 玄関 | l’entrée où l’on se déchausse
 ごみ | ごみ | les déchets`],
-  ['M14', 'S’habiller', 'ふく', 'sac', ['Porter, en haut et en bas', 'きもの', 'Le mot {kimono} veut dire littéralement « chose à porter ». En été, on sort en {yukata}, plus léger.'], `
+  ['M14', 'S’habiller', 'ふく', 'sac', ['Une chose à porter', 'きもの', 'Le mot {kimono} veut dire littéralement « chose à porter ». En été, on sort en {yukata}, plus léger.'], `
 ふく | 服 | les vêtements
 くつした | 靴下 | les chaussettes
 ぼうし | 帽子 | le chapeau
@@ -384,7 +384,7 @@ const THEMES = [
 ほけん | 保険 | l’assurance
 たいしかん | 大使館 | l’ambassade
 ちゅうしゃ | 注射 | la piqûre`],
-  ['M21', 'Travail et études', 'しごと', 'carte', ['Des mots qui s’emboîtent', 'かいしゃ → かいしゃいん', '{kaisha} est l’entreprise, {kaishain} la personne qui y travaille. Même logique : {gakkō} l’école, {gakusei} l’élève étudiant.'], `
+  ['M21', 'Travail et études', 'しごと', 'carte', ['Des mots qui s’emboîtent', 'かいしゃ → かいしゃいん', '{kaisha} est l’entreprise, {kaishain} la personne qui y travaille. Même logique : {ginkō} la banque, {ginkōin} l’employé de banque.'], `
 しごと | 仕事 | le travail
 かいしゃ | 会社 | l’entreprise
 かいしゃいん | 会社員 | l’employé de bureau
